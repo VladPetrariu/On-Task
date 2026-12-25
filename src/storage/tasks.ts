@@ -1,0 +1,179 @@
+// Every read and write of your tasks goes through this file. The app and the
+// command-line tool in cli/ both use it, so moving to another service one day
+// means replacing what's in this folder, not the whole app.
+
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  type DocumentSnapshot,
+  type Firestore,
+  type QuerySnapshot,
+} from 'firebase/firestore'
+import type { Day } from '../lib/dates.ts'
+
+export const COLORS = ['red', 'orange', 'yellow'] as const
+export type Color = (typeof COLORS)[number]
+
+export interface Subtask {
+  id: string
+  title: string
+  done: boolean
+}
+
+export interface Task {
+  id: string
+  title: string
+  /** The day it sits on, or null when it's in the Anytime list. */
+  date: Day | null
+  color: Color | null
+  done: boolean
+  notes: string
+  subtasks: Subtask[]
+  /** Position within its day or list, lowest first. */
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** The parts of a task you can change. */
+export type TaskFields = Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
+export type NewTask = Pick<TaskFields, 'title'> & Partial<TaskFields>
+
+// The same limits are enforced by firestore.rules.
+export const MAX_TITLE = 500
+export const MAX_NOTES = 50_000
+export const MAX_SUBTASKS = 200
+
+/** Which database to use, and whose tasks. */
+export interface Store {
+  db: Firestore
+  userId: string
+}
+
+/** Which tasks to load. */
+export type Which = { from: Day; to: Day } | 'anytime' | 'all'
+
+/**
+ * Calls onTasks now and again after every change, including changes made on
+ * your other devices. Returns a function that stops watching.
+ */
+export function watchTasks(
+  store: Store,
+  which: Which,
+  onTasks: (tasks: Task[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(find(store, which), (found) => onTasks(toTasks(found)), onError)
+}
+
+/** Like watchTasks, for one task. Gives null once it has been deleted. */
+export function watchTask(
+  store: Store,
+  id: string,
+  onTask: (task: Task | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    doc(tasksOf(store), id),
+    (found) => onTask(found.exists() ? toTask(found) : null),
+    onError,
+  )
+}
+
+/**
+ * Loads tasks once, straight from the server. Fails when offline instead of
+ * quietly returning only what this device happens to remember.
+ */
+export async function fetchTasks(store: Store, which: Which): Promise<Task[]> {
+  return toTasks(await getDocsFromServer(find(store, which)))
+}
+
+export async function fetchTask(store: Store, id: string): Promise<Task | null> {
+  const found = await getDocFromServer(doc(tasksOf(store), id))
+  return found.exists() ? toTask(found) : null
+}
+
+// The promises below finish once the server has the change. Offline, that can be
+// much later, so the app doesn't wait for them: Firestore shows the change at
+// once, keeps it on the device and sends it when it can.
+
+export function addTask(store: Store, task: NewTask): { id: string; saved: Promise<void> } {
+  const ref = doc(tasksOf(store))
+  const saved = setDoc(ref, {
+    date: null,
+    color: null,
+    done: false,
+    notes: '',
+    subtasks: [],
+    order: Date.now(),
+    ...task,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+  return { id: ref.id, saved }
+}
+
+export function updateTask(store: Store, id: string, changes: Partial<TaskFields>): Promise<void> {
+  return updateDoc(doc(tasksOf(store), id), { ...changes, updatedAt: serverTimestamp() })
+}
+
+export function deleteTask(store: Store, id: string): Promise<void> {
+  return deleteDoc(doc(tasksOf(store), id))
+}
+
+/** Puts back a task that was just deleted. */
+export function restoreTask(store: Store, task: Task): Promise<void> {
+  const { id, createdAt, updatedAt: _, ...fields } = task
+  return setDoc(doc(tasksOf(store), id), {
+    ...fields,
+    createdAt: Timestamp.fromDate(new Date(createdAt)),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+function tasksOf(store: Store) {
+  return collection(store.db, 'users', store.userId, 'tasks')
+}
+
+function find(store: Store, which: Which) {
+  const tasks = tasksOf(store)
+  if (which === 'all') return query(tasks)
+  if (which === 'anytime') return query(tasks, where('date', '==', null))
+  return query(tasks, where('date', '>=', which.from), where('date', '<=', which.to))
+}
+
+function toTasks(found: QuerySnapshot): Task[] {
+  return found.docs.map(toTask).sort(byDayThenOrder)
+}
+
+function toTask(found: DocumentSnapshot): Task {
+  // A change made a moment ago has no server time yet, so use this device's clock.
+  const data = found.data({ serverTimestamps: 'estimate' })!
+  return {
+    id: found.id,
+    title: data.title,
+    date: data.date,
+    color: data.color,
+    done: data.done,
+    notes: data.notes,
+    subtasks: data.subtasks,
+    order: data.order,
+    createdAt: data.createdAt.toDate().toISOString(),
+    updatedAt: data.updatedAt.toDate().toISOString(),
+  }
+}
+
+/** Earliest day first, then by position. Tasks without a day come last. */
+function byDayThenOrder(a: Task, b: Task): number {
+  return (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.order - b.order
+}

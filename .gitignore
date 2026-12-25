@@ -1,0 +1,16 @@
+node_modules
+dist
+dev-dist
+.emulator-data
+.firebase
+.firebaserc
+*.log
+.DS_Store
+
+# Real project settings stay on this computer
+.env.local
+.env.*.local
+
+# So downloaded tasks can't end up on GitHub
+*.csv
+on-task-*.json

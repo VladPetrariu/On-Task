@@ -1,0 +1,88 @@
+# On Task
+
+A personal calendar for my tasks. It opens on my MacBook, my computer and my phone, and stays in sync between them.
+
+I currently use Notion as my calendar and it works fine. I just wanted to create a personalized one for my own needs, where I can add the features I want.
+
+![A month in On Task, with coloured tasks on the days and an Anytime list on the right](docs/desktop.png)
+
+<p>
+  <img src="docs/task.png" width="600" alt="A task opened up, showing its colour, day, subtasks and notes">
+  <img src="docs/phone.png" width="191" alt="On Task on a phone, with the month on top and the day's tasks below">
+</p>
+
+<sub>The tasks in these pictures are made up.</sub>
+
+## What it does
+
+- **Calendar:** add tasks to any day, and drag them around when plans change.
+- **Colours:** red, orange, yellow or none, to show what type of task it is.
+- **Task done:** darkens a task so I can see what's left at a glance.
+- **Details:** clicking a task opens it, with room for subtasks and notes.
+- **Anytime:** a list on the side for things I want to do that have no deadline. I can drag one onto a day once I know when.
+- **Every device:** I sign in with Google and changes show up everywhere. It also works offline and catches up later.
+- **Downloads:** the account menu saves all my tasks as a spreadsheet or a backup file.
+- **Claude:** I can ask Claude Code to look at my calendar or change it for me.
+
+## Try it
+
+This runs the app with a pretend account and database, so nothing leaves your computer. You need [Node](https://nodejs.org) 22.18 or newer, Java 21 or newer, and the Firebase tools (`npm install -g firebase-tools`).
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173, choose **Continue with Google** and add any made-up account.
+
+`npm test` runs the tests. It uses the same ports, so stop `npm run dev` first.
+
+## Set up your own
+
+It runs on Firebase's free plan.
+
+1. Sign in and create a project:
+
+   ```bash
+   firebase login
+   firebase projects:create
+   firebase use --add
+   ```
+
+2. In the [Firebase console](https://console.firebase.google.com), go to **Security > Authentication > Sign-in method**, turn on **Google** and save.
+3. Create the database. Choose a location near you from `firebase firestore:locations`, because it can't be changed later:
+
+   ```bash
+   firebase firestore:databases:create "(default)" --location us-west1
+   ```
+
+4. Register the app and show its settings. Copy `.env.example` to `.env.local` and fill them in:
+
+   ```bash
+   firebase apps:create WEB "On Task"
+   firebase apps:sdkconfig WEB
+   ```
+
+5. Put it online:
+
+   ```bash
+   npm run deploy
+   ```
+
+6. Open `https://your-project.firebaseapp.com` on each device and sign in. To make it feel like a normal app, use **Add to Home Screen** on a phone or **Add to Dock** on a Mac.
+
+Everyone who signs in gets their own private calendar. If it's only for you, turn off account creation in the console's Authentication settings once you've signed in.
+
+## Let Claude use it
+
+Connect once, then click **Connect** in the app when it opens:
+
+```bash
+node cli/calendar.ts connect
+```
+
+After that, open Claude Code in this folder and ask things like "what's on tomorrow?" or "add dentist on Friday". [CLAUDE.md](CLAUDE.md) tells it how, and to ask before deleting anything. To undo this, run `node cli/calendar.ts disconnect`.
+
+## How it's built
+
+React, TypeScript and Vite, with Firebase for signing in and syncing. Everything that reads or saves tasks is in [src/storage](src/storage), so moving to another service would mean changing one folder.

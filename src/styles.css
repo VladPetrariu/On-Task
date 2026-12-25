@@ -1,0 +1,1342 @@
+/* Hover effects sit inside @media (hover: hover) because phones treat the last
+   thing you tapped as hovered, which would leave it highlighted. */
+
+/* ---------- Foundations ---------- */
+
+:root {
+  color-scheme: dark;
+
+  --page: #191919;
+  --weekend: #1e1e1e;
+  --raised: #232323; /* dialogs, menus, messages */
+  --card: #2c2c2c;
+  --card-hover: #363636;
+  --card-done: #111111;
+  --line: #303030;
+  --line-strong: #4a4a4a;
+
+  --text: #ececea;
+  --text-soft: #a8a8a4;
+  --text-faint: #868683;
+
+  /* The only colours in the app, so your tasks are what stands out. */
+  --red: #ff6b5e;
+  --orange: #ff9f43;
+  --yellow: #f7d154;
+
+  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--page);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+fieldset,
+legend {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Anything with a task colour picks it up from here. */
+[data-color='red'] {
+  --tint: var(--red);
+}
+[data-color='orange'] {
+  --tint: var(--orange);
+}
+[data-color='yellow'] {
+  --tint: var(--yellow);
+}
+
+/* ---------- Buttons ---------- */
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 6px;
+  color: var(--text-soft);
+}
+
+.plain-button {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-weight: 550;
+}
+
+.icon-button,
+.plain-button {
+  transition: background-color 0.15s, color 0.15s;
+}
+
+@media (hover: hover) {
+  .icon-button:hover,
+  .plain-button:hover {
+    background: var(--card);
+    color: var(--text);
+  }
+}
+
+/* ---------- Layout ---------- */
+
+.planner {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(14px + env(safe-area-inset-top)) 20px 10px;
+}
+
+.bar-title {
+  margin-right: auto;
+  white-space: nowrap;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--text-soft);
+}
+
+.bar-title b {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.bar-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--card-hover);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+@media (hover: hover) {
+  .avatar:hover {
+    background: var(--line-strong);
+  }
+}
+
+.icon-button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.offline {
+  margin: 0 20px 8px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------- Month grid ---------- */
+
+.month {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0 20px 20px;
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekdays {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 6px 0;
+  background: var(--page);
+  color: var(--text-soft);
+  font-size: 12px;
+  text-align: center;
+}
+
+.days {
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 112px;
+  padding: 6px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.day[data-weekend] {
+  background: var(--weekend);
+}
+
+.day[data-receiving] {
+  background: #262626;
+}
+
+.day-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+}
+
+.day-number {
+  min-width: 24px;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.day[data-outside] .day-number {
+  color: var(--text-faint);
+}
+
+.day[data-today] .day-number {
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--page);
+  font-weight: 650;
+}
+
+.day-add {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text-soft);
+  opacity: 0;
+  transition: background-color 0.15s, opacity 0.15s;
+}
+
+@media (hover: hover) {
+  .day-add:hover {
+    background: var(--card-hover);
+    color: var(--text);
+  }
+}
+
+.day:hover .day-add,
+.day-add:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .day-add {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- Task cards ---------- */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 1px solid rgb(255 255 255 / 0.05);
+  border-radius: 7px;
+  background: var(--card);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.card[data-color] {
+  background: color-mix(in srgb, var(--tint) 17%, var(--page));
+  border-color: color-mix(in srgb, var(--tint) 22%, var(--page));
+}
+
+@media (hover: hover) {
+  .card:hover {
+    background: var(--card-hover);
+  }
+
+  .card[data-color]:hover {
+    background: color-mix(in srgb, var(--tint) 26%, var(--page));
+  }
+}
+
+.card-open {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  outline: none;
+}
+
+/* The whole card opens the task, except the tick box, which sits on top. */
+.card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+
+.card-open:focus-visible::after {
+  outline: 2px solid var(--text);
+}
+
+.card-title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.card-extras {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  color: var(--text-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Days are narrow, so there the name gets the full width and the rest goes below. */
+.day .card-open {
+  flex-direction: column;
+  gap: 0;
+}
+
+.day .card-title {
+  flex: none;
+  width: 100%;
+}
+
+.day .card-extras {
+  height: 16px;
+}
+
+/* Done tasks go dark but stay readable. */
+.card[data-done] {
+  background: var(--card-done);
+  border-color: #242424;
+  color: var(--text-faint);
+}
+
+@media (hover: hover) {
+  .card[data-done]:hover {
+    background: #171717;
+  }
+}
+
+.card[data-done] .card-title {
+  font-weight: 500;
+}
+
+.card[data-done] .card-extras {
+  color: inherit;
+}
+
+/* ---------- Tick box ---------- */
+
+.check {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0;
+  border: 2px solid var(--tint, var(--text-faint));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tint, transparent) 35%, transparent);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+/* A bigger area to hit than the box itself. */
+.check::before {
+  content: '';
+  position: absolute;
+  inset: -9px -7px;
+}
+
+.check::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: var(--text);
+  opacity: 0;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.3 6 9.8l4.5-5.3'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+  transition: opacity 0.15s;
+}
+
+@media (hover: hover) {
+  .check:hover::after {
+    opacity: 0.6;
+  }
+}
+
+.check:checked {
+  border-color: color-mix(in srgb, var(--tint, var(--text-faint)) 45%, var(--card-done));
+  background: transparent;
+}
+
+.check:checked::after {
+  opacity: 1;
+  background: color-mix(in srgb, var(--tint, var(--text-faint)) 75%, var(--card-done));
+}
+
+/* ---------- Dragging ---------- */
+
+.card[data-dragging] {
+  opacity: 0.4;
+}
+
+.card[data-drop]::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text);
+}
+
+.card[data-drop='before']::before {
+  top: -4px;
+}
+
+.card[data-drop='after']::before {
+  bottom: -4px;
+}
+
+/* ---------- Colour choice ---------- */
+
+.colors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.color {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--tint, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--tint, var(--text-faint));
+}
+
+@media (hover: hover) {
+  .color:hover {
+    background: rgb(255 255 255 / 0.07);
+  }
+}
+
+.color[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.13);
+}
+
+/* ---------- Adding a task ---------- */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--card);
+  scroll-margin: 10px;
+}
+
+.composer-title {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.composer-title::placeholder {
+  color: var(--text-faint);
+  font-weight: 500;
+  opacity: 1;
+}
+
+.composer-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -3px;
+}
+
+.composer-options .colors {
+  gap: 0;
+}
+
+.composer-add {
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .composer-add:hover:enabled {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+.composer-add:disabled {
+  color: var(--text-faint);
+}
+
+/* ---------- Anytime list ---------- */
+
+.anytime {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  width: 300px;
+  padding: 4px 20px 20px 4px;
+  overflow-y: auto;
+}
+
+.anytime h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.anytime .card-title {
+  -webkit-line-clamp: 4;
+}
+
+.anytime[data-receiving] {
+  background: #202020;
+}
+
+.hint {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.anytime summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.anytime details .cards {
+  margin-top: 6px;
+}
+
+/* With less room, the list slides over the calendar instead of squeezing it. */
+@media (max-width: 1039px) {
+  .workspace .anytime {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    padding: 12px 16px 20px;
+    border-left: 1px solid var(--line-strong);
+    background: var(--raised);
+    box-shadow: -12px 0 40px rgb(0 0 0 / 0.45);
+  }
+}
+
+/* ---------- Account menu ---------- */
+
+.menu {
+  position: fixed;
+  inset: calc(54px + env(safe-area-inset-top)) 16px auto auto;
+  width: 280px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+}
+
+.menu-who {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+  overflow-wrap: anywhere;
+}
+
+.menu-who span,
+.menu small {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.menu h2 {
+  padding: 10px 10px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.menu hr {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .menu-item:hover {
+    background: var(--card-hover);
+  }
+}
+
+.menu-item svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-soft);
+}
+
+.menu small {
+  display: block;
+}
+
+/* ---------- A task opened up ---------- */
+
+.detail {
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(780px, calc(100dvh - 64px));
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #383838;
+  border-radius: 12px;
+  outline: none;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.6);
+}
+
+.detail::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 32px 32px;
+}
+
+.detail-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -12px -20px 14px;
+  padding: 12px 0;
+  background: var(--raised);
+}
+
+.done-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  margin-right: auto;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font-weight: 600;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+@media (hover: hover) {
+  .done-button:hover {
+    background: var(--card-hover);
+  }
+}
+
+.done-mark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--text-soft);
+  border-radius: 5px;
+  color: transparent;
+}
+
+.done-button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--card-done);
+  color: var(--text-soft);
+}
+
+.done-button[aria-pressed='true'] .done-mark {
+  border-color: var(--text-soft);
+  background: var(--text-soft);
+  color: var(--card-done);
+}
+
+.detail textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  resize: none;
+  overflow: hidden;
+}
+
+.detail ::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.detail .detail-title {
+  margin-bottom: 18px;
+  font-size: 28px;
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.detail[data-done] .detail-title {
+  color: var(--text-faint);
+}
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 38px;
+}
+
+.field-name {
+  width: 74px;
+  color: var(--text-soft);
+}
+
+.field .colors {
+  flex-wrap: wrap;
+  margin-left: -4px;
+}
+
+.field .color {
+  padding: 5px 10px 5px 8px;
+}
+
+.field-note {
+  color: var(--text-soft);
+}
+
+.field-action {
+  margin-left: auto;
+  color: var(--text-soft);
+}
+
+.day-input {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+}
+
+.detail h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 26px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.count {
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.subtask {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.subtask .check {
+  width: 16px;
+  height: 16px;
+  margin: 3px 0;
+}
+
+.subtask-title {
+  flex: 1;
+  min-width: 0;
+  line-height: 22px;
+}
+
+.subtask[data-done] .subtask-title {
+  color: var(--text-faint);
+}
+
+.subtask-remove {
+  width: 26px;
+  height: 26px;
+  margin: -2px 0;
+  opacity: 0;
+}
+
+.subtask:hover .subtask-remove,
+.subtask:focus-within .subtask-remove {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .subtask-remove {
+    opacity: 1;
+  }
+}
+
+.subtask-add {
+  border-bottom: 0;
+  color: var(--text-soft);
+}
+
+.subtask-add svg {
+  flex: none;
+  margin: 3px 0;
+}
+
+.subtask-add .subtask-title {
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+}
+
+.detail .notes {
+  min-height: 132px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  line-height: 1.55;
+}
+
+.detail .notes:focus {
+  border-color: var(--line-strong);
+}
+
+/* ---------- Messages ---------- */
+
+.notice-area {
+  position: fixed;
+  right: 16px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 16px;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+}
+
+.notice-text {
+  overflow: hidden;
+  padding-right: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Signing in ---------- */
+
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+
+.sign-in h1 {
+  margin-top: 20px;
+  font-size: 32px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+
+.sign-in p {
+  max-width: 32ch;
+  margin-top: 6px;
+  color: var(--text-soft);
+  font-size: 16px;
+}
+
+.google {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  margin-top: 28px;
+  padding: 0 20px;
+  border-radius: 9px;
+  background: var(--text);
+  color: #1f1f1f;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+
+@media (hover: hover) {
+  .google:hover:enabled {
+    background: #ffffff;
+  }
+}
+
+.google:disabled {
+  opacity: 0.6;
+}
+
+.sign-in .plain-button {
+  margin-top: 10px;
+  color: var(--text-soft);
+}
+
+.sign-in .sign-in-problem {
+  min-height: 3em;
+  margin-top: 16px;
+  color: var(--red);
+  font-size: 14px;
+}
+
+/* ---------- Phones ---------- */
+
+.phone {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.phone-month {
+  padding: 0 12px 24px;
+}
+
+.phone-month .weekdays {
+  position: static;
+}
+
+.phone-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.phone-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 50px;
+  padding-top: 5px;
+  border-radius: 9px;
+}
+
+.phone-day .day-number {
+  font-size: 16px;
+}
+
+.phone-day[data-outside] {
+  color: var(--text-faint);
+}
+
+.phone-day[aria-pressed='true'],
+.phone-day[data-receiving] {
+  background: var(--card-hover);
+}
+
+.phone-day[data-today] .day-number {
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--page);
+  font-weight: 650;
+}
+
+.marks {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 7px;
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 7px;
+}
+
+.mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--tint, var(--text-soft));
+}
+
+.mark[data-done] {
+  background: color-mix(in srgb, var(--tint, var(--text-soft)) 35%, var(--page));
+}
+
+.phone-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.phone-tasks h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.tabs {
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+}
+
+.tabs button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 0 6px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.tabs button[aria-current] {
+  color: var(--text);
+}
+
+@media (max-width: 759px) {
+  .bar {
+    gap: 6px;
+    padding-inline: 16px;
+  }
+
+  .bar-title {
+    font-size: 20px;
+  }
+
+  .bar .icon-button,
+  .bar .plain-button {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .phone .anytime {
+    width: auto;
+    min-height: 100%;
+    padding: 0 16px 24px;
+    overflow: visible;
+  }
+
+  /* The bar already says Anytime. */
+  .phone .anytime h2 {
+    display: none;
+  }
+
+  .hint {
+    font-size: 15px;
+  }
+
+  /* Big enough to tap comfortably. */
+  .cards {
+    gap: 6px;
+  }
+
+  .card {
+    gap: 12px;
+    padding: 12px;
+    border-radius: 9px;
+  }
+
+  .card-title {
+    font-size: 16px;
+    line-height: 21px;
+    -webkit-line-clamp: 3;
+  }
+
+  .card-extras {
+    height: 21px;
+    font-size: 13px;
+  }
+
+  .check,
+  .subtask .check {
+    width: 19px;
+    height: 19px;
+    margin: 1px 0;
+    border-radius: 5px;
+  }
+
+  .check::before {
+    inset: -14px;
+  }
+
+  /* Its size and the space around it never change while it's in use. If they did,
+     things would move under your finger and taps would miss. */
+  .composer {
+    padding: 10px 12px 6px;
+    border-radius: 9px;
+    border-color: var(--line);
+    background: transparent;
+  }
+
+  .composer:focus-within {
+    border-color: var(--line-strong);
+    background: var(--card);
+  }
+
+  /* iPhones zoom in on anything smaller than 16px when you type in it. */
+  .composer-title,
+  .detail .subtask-title,
+  .detail .notes,
+  .day-input {
+    font-size: 16px;
+  }
+
+  .composer-title {
+    line-height: 24px;
+  }
+
+  .composer-options .color {
+    padding: 11px;
+  }
+
+  .swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+  }
+
+  .composer-add {
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+
+  .notice-area {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  .detail {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .detail-page {
+    padding: calc(12px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
+  }
+
+  .detail-bar {
+    margin: calc(-12px - env(safe-area-inset-top)) -8px 14px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+
+  .detail-bar .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .done-button {
+    height: 42px;
+    font-size: 15px;
+  }
+
+  .field {
+    min-height: 46px;
+    font-size: 15px;
+  }
+
+  .field .color {
+    padding: 8px 9px 8px 6px;
+  }
+
+  .field .swatch {
+    width: 16px;
+    height: 16px;
+  }
+
+  .field-name {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .day-input {
+    height: 40px;
+  }
+
+  .subtask {
+    min-height: 44px;
+    padding: 10px 0;
+  }
+
+  .subtask-remove {
+    width: 40px;
+    height: 40px;
+    margin: -9px -8px -9px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
