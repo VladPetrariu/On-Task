@@ -54,7 +54,7 @@ async function clickConnect(tool: string) {
 // New on every run, in case the emulators are still running from last time.
 const email = `person-${process.pid}@example.com`
 
-const idIn = (printed: string) => /^ {2}(\w{20}) /m.exec(printed)![1]!
+const idIn = (printed: string) => /^ {2}(?:Id: )?(\w{20})\b/m.exec(printed)![1]!
 const today = getToday()
 const tomorrow = addDays(today, 1)
 
@@ -163,6 +163,64 @@ test('every task can be saved to a file, never over an existing one', async () =
   await refuses(['export', file], /already exists/)
   assert.equal(readFileSync(file, 'utf8'), contents)
   await refuses(['export', join(folder, 'tasks.txt')], /ends in .csv or .json/)
+})
+
+test('tasks can be put in different calendars, and each can be seen on its own', async () => {
+  assert.equal(await calendar('calendars'), 'My calendar  (6 tasks)')
+  assert.doesNotMatch(await calendar('list', '2032-05'), /My calendar/, 'with one calendar there’s nothing to say')
+
+  assert.match(await calendar('add-calendar', 'Film', 'club'), /Added the calendar “Film club”/)
+  const id = idIn(await calendar('add', 'Book the room', '--day', '2032-05-05', '--calendar', 'film club', '--colour', 'red'))
+  const both = await calendar('list', '2032-05')
+  assert.match(both, /Stay the same {2}\(in My calendar\)/)
+  assert.match(both, /Book the room {2}\(in Film club, red\)/)
+  assert.doesNotMatch(await calendar('list', '2032-05', '--calendar', 'Film club'), /Stay the same/)
+  assert.doesNotMatch(await calendar('list', '2032-05', '--calendar', 'My calendar'), /Book the room/)
+  assert.equal(await calendar('calendars'), 'My calendar  (6 tasks)\nFilm club  (1 task)')
+
+  assert.match(await calendar('edit', id, '--calendar', 'my calendar'), /in My calendar/)
+  assert.match(await calendar('show', id), /Calendar: My calendar/)
+  assert.match(await calendar('delete', id), /Calendar: My calendar/)
+
+  await Promise.all([
+    refuses(['add-calendar'], /needs a name/),
+    refuses(['add-calendar', 'x'.repeat(101)], /too long/),
+    refuses(['add-calendar', 'FILM CLUB'], /already have a calendar called “FILM CLUB”/),
+    refuses(['add', 'Lost', '--calendar', 'Work'], /no calendar called “Work”. You have: My calendar, Film club/),
+    refuses(['list', '--calendar', 'Work'], /no calendar called/),
+  ])
+  assert.doesNotMatch(await calendar('list', 'all'), /Lost/)
+})
+
+test('notes can be read, added and changed', async () => {
+  assert.equal(await calendar('notes'), 'No notes.')
+  const id = idIn(await calendar('add-note', 'Films', 'to', 'see', '--text', 'Amélie'))
+  assert.equal(await calendar('notes'), `${id}  Films to see`)
+
+  await calendar('edit-note', id, '--append=- Up\n- Heat')
+  assert.match(await calendar('show-note', id), /^Films to see\n {2}Id: \w+\n\nAmélie\n- Up\n- Heat$/)
+  assert.match(await calendar('edit-note', id, '--title', 'Seen', '--text', 'None yet'), /^Seen\n[^]*\n\nNone yet$/)
+  assert.equal(JSON.parse(await calendar('show-note', id, '--json')).text, 'None yet')
+
+  await Promise.all([
+    refuses(['add-note'], /needs a name/),
+    refuses(['add-note', 'Long', '--text', 'x'.repeat(100_001)], /too long for a note/),
+    refuses(['edit-note', id], /Nothing to change/),
+    refuses(['edit-note', id, 'more', '--text', 'x'], /one note at a time/),
+    refuses(['edit-note', id, '--title', ''], /needs a name/),
+    refuses(['edit-note', id, '--append', 'x'.repeat(100_000)], /too long for a note/),
+    refuses(['show-note', 'missing'], /no note with the id missing/),
+    refuses(['show-note'], /Which note/),
+  ])
+  assert.match(await calendar('show-note', id), /None yet$/)
+})
+
+test('a backup has the calendars and notes too', async () => {
+  const file = join(folder, 'backup.json')
+  assert.match(await calendar('export', file), /Saved 6 tasks and 1 note to/)
+  const { calendars, tasks, notes } = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(calendars.map(({ name }: { name: string }) => name), ['My calendar', 'Film club'])
+  assert.deepEqual([tasks.length, notes.length, notes[0].title], [6, 1, 'Seen'])
 })
 
 test('after disconnecting, this computer can’t see anything', async () => {
