@@ -6,7 +6,7 @@ import { writeFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import { addDays, addMonths, formatDay, getToday, isRealDay, type Day } from '../src/lib/dates.ts'
-import { toCsv, toJson } from '../src/storage/export.ts'
+import { fetchEverything, toCsv, toJson, type Everything } from '../src/storage/export.ts'
 import { connect, disconnect, openStore } from '../src/storage/session.ts'
 import {
   addTask,
@@ -88,7 +88,7 @@ const COMMANDS = new Map<string, Command>([
   ['done', { options: {}, run: (store, ids) => setDone(store, ids, true) }],
   ['undone', { options: {}, run: (store, ids) => setDone(store, ids, false) }],
   ['delete', { options: {}, run: remove }],
-  ['export', { options: {}, run: exportTasks }],
+  ['export', { options: {}, run: exportAll }],
 ])
 
 async function main([name = 'help', ...args]: string[]) {
@@ -174,13 +174,13 @@ async function remove(store: Store, ids: string[]) {
   }
 }
 
-async function exportTasks(store: Store, [file = '']: string[]) {
-  const formats: Record<string, (tasks: Task[]) => string> = { '.csv': toCsv, '.json': toJson }
+async function exportAll(store: Store, [file = '']: string[]) {
+  const formats: Record<string, (everything: Everything) => string> = { '.csv': toCsv, '.json': toJson }
   const format = formats[extname(file)]
   if (!format) throw new Error('Give a file name that ends in .csv or .json.')
-  const tasks = await fetchTasks(store, 'all')
-  await writeFile(file, format(tasks), { flag: 'wx', mode: 0o600 }) // never replaces a file that's already there
-  console.log(`Saved ${count(tasks.length, 'task')} to ${file}.`)
+  const everything = await fetchEverything(store)
+  await writeFile(file, format(everything), { flag: 'wx', mode: 0o600 }) // never replaces a file that's already there
+  console.log(`Saved ${count(everything.tasks.length, 'task')} to ${file}.`)
 }
 
 // ---------- Reading what was typed ----------

@@ -30,8 +30,13 @@ export interface Subtask {
   done: boolean
 }
 
+/** The calendar everyone starts with. See calendars.ts. */
+export const MAIN_CALENDAR = 'main'
+
 export interface Task {
   id: string
+  /** The id of the calendar it's in. */
+  calendar: string
   title: string
   /** The day it sits on, or null when it's in the Anytime list. */
   date: Day | null
@@ -60,8 +65,8 @@ export interface Store {
   userId: string
 }
 
-/** Which tasks to load. */
-export type Which = { from: Day; to: Day } | 'anytime' | 'all'
+/** Which tasks to load. Except for the last, they come from every calendar. */
+export type Which = { from: Day; to: Day } | 'anytime' | 'all' | { calendar: string }
 
 /**
  * Calls onTasks now and again after every change, including changes made on
@@ -110,6 +115,7 @@ export async function fetchTask(store: Store, id: string): Promise<Task | null> 
 export function addTask(store: Store, task: NewTask): { id: string; saved: Promise<void> } {
   const ref = doc(tasksOf(store))
   const saved = setDoc(ref, {
+    calendar: MAIN_CALENDAR,
     date: null,
     color: null,
     done: false,
@@ -133,22 +139,24 @@ export function deleteTask(store: Store, id: string): Promise<void> {
 
 /** Puts back a task that was just deleted. */
 export function restoreTask(store: Store, task: Task): Promise<void> {
-  const { id, createdAt, updatedAt: _, ...fields } = task
-  return setDoc(doc(tasksOf(store), id), {
-    ...fields,
-    createdAt: Timestamp.fromDate(new Date(createdAt)),
-    updatedAt: serverTimestamp(),
-  })
+  return setDoc(doc(tasksOf(store), task.id), toStored(task))
 }
 
-function tasksOf(store: Store) {
+/** For calendars.ts, which deletes and restores a calendar together with its tasks. */
+export function tasksOf(store: Store) {
   return collection(store.db, 'users', store.userId, 'tasks')
+}
+
+/** A task the way it's stored, for putting it back. */
+export function toStored({ id: _, createdAt, ...fields }: Task) {
+  return { ...fields, createdAt: Timestamp.fromDate(new Date(createdAt)), updatedAt: serverTimestamp() }
 }
 
 function find(store: Store, which: Which) {
   const tasks = tasksOf(store)
   if (which === 'all') return query(tasks)
   if (which === 'anytime') return query(tasks, where('date', '==', null))
+  if ('calendar' in which) return query(tasks, where('calendar', '==', which.calendar))
   return query(tasks, where('date', '>=', which.from), where('date', '<=', which.to))
 }
 
@@ -161,6 +169,7 @@ function toTask(found: DocumentSnapshot): Task {
   const data = found.data({ serverTimestamps: 'estimate' })!
   return {
     id: found.id,
+    calendar: data.calendar ?? MAIN_CALENDAR, // tasks from before there were calendars don't say
     title: data.title,
     date: data.date,
     color: data.color,

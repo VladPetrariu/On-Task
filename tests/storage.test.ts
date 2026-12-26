@@ -1,10 +1,30 @@
 // Runs against the local Firebase emulator, with the real privacy rules loaded.
 
 import { assertFails, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, setDoc, setLogLevel, type Firestore } from 'firebase/firestore'
+import { doc, serverTimestamp, setDoc, setLogLevel, type Firestore } from 'firebase/firestore'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
+import {
+  addCalendar,
+  deleteCalendar,
+  fetchCalendars,
+  fetchTasksIn,
+  renameCalendar,
+  restoreCalendar,
+  watchCalendars,
+} from '../src/storage/calendars.ts'
+import {
+  addNote,
+  deleteNote,
+  fetchNote,
+  fetchNotes,
+  newNoteId,
+  restoreNote,
+  updateNote,
+  watchNotes,
+  type Note,
+} from '../src/storage/notes.ts'
 import {
   addTask,
   deleteTask,
@@ -26,7 +46,7 @@ const emulator = await initializeTestEnvironment({
 })
 
 let people = 0
-/** A fresh account with no tasks. */
+/** A fresh account with nothing in it. */
 function newPerson(): Store {
   const userId = `storage-test-${process.pid}-${people++}`
   return { userId, db: emulator.authenticatedContext(userId).firestore() as unknown as Firestore }
@@ -47,6 +67,7 @@ test('a new task starts with sensible defaults', async () => {
   const { createdAt, updatedAt, order, ...rest } = (await fetchTask(me, id))!
   assert.deepEqual(rest, {
     id,
+    calendar: 'main',
     title: 'Water plants',
     date: '2026-12-24',
     color: null,
@@ -113,9 +134,94 @@ test('undoing a delete brings the same task back', async () => {
   assert.deepEqual({ ...restored, updatedAt: '' }, { ...original, updatedAt: '' })
 })
 
-test('nobody else can see or touch your tasks', async () => {
+test('a task from before there were calendars is in the main one, and still works', async () => {
+  const me = newPerson()
+  await setDoc(doc(me.db, 'users', me.userId, 'tasks', 'old'), {
+    title: 'From before',
+    date: null,
+    color: null,
+    done: false,
+    notes: '',
+    subtasks: [],
+    order: 1,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+  assert.equal((await fetchTask(me, 'old'))?.calendar, 'main')
+  await updateTask(me, 'old', { done: true })
+
+  const { id } = addCalendar(me, 'School')
+  await updateTask(me, 'old', { calendar: id })
+  assert.equal((await fetchTask(me, 'old'))?.calendar, id)
+})
+
+test('the main calendar is always there and comes first, even once it’s renamed', async () => {
+  const me = newPerson()
+  let shown: string[] = []
+  const stop = watchCalendars(me, (calendars) => (shown = calendars.map(({ name }) => name)), assert.ifError)
+  assert.deepEqual((await fetchCalendars(me)).map(({ id, name }) => [id, name]), [['main', 'My calendar']])
+
+  await addCalendar(me, 'School').saved
+  await addCalendar(me, 'Film').saved
+  let [main, school] = await fetchCalendars(me)
+  await renameCalendar(me, main!, 'Home')
+  await renameCalendar(me, school!, 'Uni')
+  assert.deepEqual((await fetchCalendars(me)).map(({ name }) => name), ['Home', 'Uni', 'Film'])
+  assert.deepEqual(shown, ['Home', 'Uni', 'Film'])
+  stop()
+})
+
+test('deleting a calendar takes its tasks with it, and undoing that brings them back', async () => {
+  const me = newPerson()
+  const { id, saved } = addCalendar(me, 'School')
+  await saved
+  await addCalendar(me, 'Film').saved
+  const kept = await add(me, { title: 'At home' })
+  // More than fit in one go.
+  await Promise.all(Array.from({ length: 401 }, (_, order) => add(me, { calendar: id, title: `Task ${order}`, order })))
+  const before = await fetchTasks(me, 'all')
+
+  const [, school] = await fetchCalendars(me)
+  const tasks = await fetchTasksIn(me, school!)
+  assert.equal(tasks.length, 401)
+  await deleteCalendar(me, school!, tasks)
+  assert.deepEqual((await fetchCalendars(me)).map(({ name }) => name), ['My calendar', 'Film'])
+  assert.deepEqual((await fetchTasks(me, 'all')).map((task) => task.id), [kept])
+
+  await restoreCalendar(me, school!, tasks)
+  assert.deepEqual((await fetchCalendars(me)).map(({ name }) => name), ['My calendar', 'School', 'Film'])
+  const plain = (all: Task[]) => all.map((task) => ({ ...task, updatedAt: '' }))
+  assert.deepEqual(plain(await fetchTasks(me, 'all')), plain(before))
+})
+
+test('notes can be written, changed, deleted and brought back', async () => {
+  const me = newPerson()
+  let shown: Note[] = []
+  const stop = watchNotes(me, (notes) => (shown = notes), assert.ifError)
+  const id = newNoteId(me)
+  assert.equal(await fetchNote(me, id), null)
+
+  await addNote(me, id, { title: 'Films to see' })
+  await addNote(me, newNoteId(me), { text: 'No title' })
+  await updateNote(me, id, { text: 'Amélie 🎬' })
+  assert.deepEqual(shown.map(({ title, text }) => [title, text]), [['Films to see', 'Amélie 🎬'], ['', 'No title']])
+
+  const original = (await fetchNote(me, id))!
+  await deleteNote(me, id)
+  assert.deepEqual((await fetchNotes(me)).map(({ text }) => text), ['No title'])
+  await restoreNote(me, original)
+  assert.deepEqual({ ...(await fetchNotes(me))[0], updatedAt: '' }, { ...original, updatedAt: '' })
+  stop()
+})
+
+test('nobody else can see or touch what’s yours', async () => {
   const me = newPerson()
   const id = await add(me, { title: 'Private', date: '2026-12-24' })
+  await addCalendar(me, 'Secret plans').saved
+  const [main, secret] = await fetchCalendars(me)
+  const noteId = newNoteId(me)
+  await addNote(me, noteId, { title: 'Diary' })
+  const note = (await fetchNote(me, noteId))!
 
   const signedOut = emulator.unauthenticatedContext().firestore() as unknown as Firestore
   for (const db of [newPerson().db, signedOut]) {
@@ -125,8 +231,22 @@ test('nobody else can see or touch your tasks', async () => {
     await assertFails(addTask(intruder, { title: 'Planted' }).saved)
     await assertFails(updateTask(intruder, id, { title: 'Changed' }))
     await assertFails(deleteTask(intruder, id))
+
+    await assertFails(fetchCalendars(intruder))
+    await assertFails(addCalendar(intruder, 'Planted').saved)
+    await assertFails(renameCalendar(intruder, main!, 'Changed'))
+    await assertFails(renameCalendar(intruder, secret!, 'Changed'))
+    await assertFails(deleteCalendar(intruder, secret!, []))
+
+    await assertFails(fetchNotes(intruder))
+    await assertFails(fetchNote(intruder, noteId))
+    await assertFails(addNote(intruder, newNoteId(intruder), { title: 'Planted' }))
+    await assertFails(updateNote(intruder, noteId, { text: 'Changed' }))
+    await assertFails(deleteNote(intruder, noteId))
   }
   assert.equal((await fetchTask(me, id))?.title, 'Private')
+  assert.deepEqual(await fetchCalendars(me), [main, secret])
+  assert.deepEqual(await fetchNotes(me), [note])
 })
 
 test('tasks that would break the calendar are refused', async () => {
@@ -140,6 +260,9 @@ test('tasks that would break the calendar are refused', async () => {
     { color: 'green' },
     { done: 'yes' },
     { subtasks: 'none' },
+    { calendar: null },
+    { calendar: '' },
+    { calendar: 'x'.repeat(101) },
     { extra: true },
   ]
   for (const changes of broken) {
@@ -147,8 +270,27 @@ test('tasks that would break the calendar are refused', async () => {
   }
 })
 
-test('nothing can be stored outside your own task list', async () => {
+test('calendars and notes that would break the app are refused', async () => {
+  const me = newPerson()
+  const store = (kind: string, fields: object) =>
+    setDoc(doc(me.db, 'users', me.userId, kind, 'one'), { createdAt: serverTimestamp(), ...fields })
+
+  await store('calendars', { name: 'x'.repeat(100) })
+  for (const fields of [{}, { name: '' }, { name: 'x'.repeat(101) }, { name: 7 }, { name: 'Fine', extra: true }]) {
+    await assertFails(store('calendars', fields))
+  }
+  await assertFails(setDoc(doc(me.db, 'users', me.userId, 'calendars', 'two'), { name: 'Fine', createdAt: 'today' }))
+
+  const note = { title: '', text: '', updatedAt: serverTimestamp() }
+  await store('notes', { ...note, title: 'x'.repeat(500), text: 'x'.repeat(100_000) })
+  for (const fields of [{ title: 'x'.repeat(501) }, { text: 'x'.repeat(100_001) }, { text: null }, { extra: true }]) {
+    await assertFails(store('notes', { ...note, ...fields }))
+  }
+})
+
+test('nothing can be stored outside your own tasks, calendars and notes', async () => {
   const me = newPerson()
   await assertFails(setDoc(doc(me.db, 'users', me.userId), { admin: true }))
+  await assertFails(setDoc(doc(me.db, 'users', me.userId, 'anything', 'else'), { hello: 'world' }))
   await assertFails(setDoc(doc(me.db, 'anything', 'else'), { hello: 'world' }))
 })

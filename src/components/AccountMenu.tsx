@@ -1,8 +1,8 @@
 import { FileJson, LogOut, Sheet } from 'lucide-react'
 import { getToday } from '../lib/dates.ts'
-import { toCsv, toJson } from '../storage/export.ts'
+import { fetchEverything, toCsv, toJson } from '../storage/export.ts'
 import { errorCode, isSynced, signOut, type User } from '../storage/firebase.ts'
-import { fetchTasks, type Store } from '../storage/tasks.ts'
+import type { Store } from '../storage/tasks.ts'
 import type { Notice } from './NoticeArea.tsx'
 
 interface Props {
@@ -16,19 +16,21 @@ export function AccountMenu({ user, store, onNotice }: Props) {
 
   async function download(format: 'csv' | 'json') {
     try {
-      const tasks = await fetchTasks(store, 'all')
+      const everything = await fetchEverything(store)
       const file =
         format === 'csv'
-          ? new Blob([toCsv(tasks)], { type: 'text/csv' })
-          : new Blob([toJson(tasks)], { type: 'application/json' })
+          ? new Blob([toCsv(everything)], { type: 'text/csv' })
+          : new Blob([toJson(everything)], { type: 'application/json' })
       saveFile(file, `on-task-${getToday()}.${format}`)
-      onNotice({ text: tasks.length === 1 ? 'Downloaded 1 task' : `Downloaded ${tasks.length} tasks` })
+      const tasks = count(everything.tasks.length, 'task')
+      const notes = count(everything.notes.length, 'note')
+      onNotice({ text: `Downloaded ${format === 'csv' ? tasks : `${tasks} and ${notes}`}` })
     } catch (error) {
       console.error(error)
       onNotice({
         text:
           errorCode(error) === 'unavailable'
-            ? 'You’re offline. Connect to download all your tasks.'
+            ? 'You’re offline. Connect to download everything.'
             : 'The download didn’t work. Try again.',
       })
     }
@@ -49,19 +51,19 @@ export function AccountMenu({ user, store, onNotice }: Props) {
           <b>{name}</b>
           {user.email !== name && <span>{user.email}</span>}
         </div>
-        <h2>Download all tasks</h2>
+        <h2>Download</h2>
         <MenuItem onClick={() => download('csv')}>
           <Sheet size={17} />
           <span>
             As a spreadsheet
-            <small>Opens in Excel, Google Sheets and Notion</small>
+            <small>All your tasks, for Excel, Google Sheets or Notion</small>
           </span>
         </MenuItem>
         <MenuItem onClick={() => download('json')}>
           <FileJson size={17} />
           <span>
             As a full backup
-            <small>A JSON file with every detail</small>
+            <small>A JSON file with everything, notes too</small>
           </span>
         </MenuItem>
         <hr />
@@ -80,6 +82,10 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: React.
       {children}
     </button>
   )
+}
+
+function count(number: number, thing: string): string {
+  return `${number} ${thing}${number === 1 ? '' : 's'}`
 }
 
 function saveFile(contents: Blob, name: string) {

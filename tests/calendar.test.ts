@@ -159,7 +159,7 @@ test('every task can be saved to a file, never over an existing one', async () =
   const file = join(folder, 'tasks.csv')
   assert.match(await calendar('export', file), /Saved 6 tasks/)
   const contents = readFileSync(file, 'utf8')
-  assert.match(contents, /Stay the same,2032-05-05/)
+  assert.match(contents, /Stay the same,2032-05-05,My calendar/)
   await refuses(['export', file], /already exists/)
   assert.equal(readFileSync(file, 'utf8'), contents)
   await refuses(['export', join(folder, 'tasks.txt')], /ends in .csv or .json/)
