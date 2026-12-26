@@ -21,10 +21,13 @@
   --text-soft: #a8a8a4;
   --text-faint: #868683;
 
-  /* The only colours in the app, so your tasks are what stands out. */
+  /* Besides green for done, the only colours in the app, so your tasks are what stands out. */
   --red: #ff6b5e;
   --orange: #ff9f43;
   --yellow: #f7d154;
+  --blue: #45a9f5; /* leans towards cyan, or it looks like purple if you're colour blind */
+  --purple: #a070ff;
+  --pink: #ff96c8; /* pale, to stay clear of red */
 
   font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
@@ -98,6 +101,15 @@ button:disabled {
 }
 [data-color='yellow'] {
   --tint: var(--yellow);
+}
+[data-color='blue'] {
+  --tint: var(--blue);
+}
+[data-color='purple'] {
+  --tint: var(--purple);
+}
+[data-color='pink'] {
+  --tint: var(--pink);
 }
 
 /* ---------- Buttons ---------- */
@@ -545,6 +557,7 @@ button:disabled {
 
 .colors {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -615,6 +628,11 @@ button:disabled {
 
 .composer-options .colors {
   gap: 0;
+  margin-left: -2px;
+}
+
+.composer-options .color {
+  padding: 5px;
 }
 
 .composer-add {
@@ -879,12 +897,12 @@ button:disabled {
 }
 
 .field .colors {
-  flex-wrap: wrap;
-  margin-left: -4px;
+  gap: 0;
+  margin-left: -6px;
 }
 
 .field .color {
-  padding: 5px 10px 5px 8px;
+  padding: 5px 7px 5px 6px;
 }
 
 .field-note {
@@ -1300,8 +1318,21 @@ button:disabled {
     line-height: 24px;
   }
 
+  .composer-options {
+    flex-wrap: nowrap;
+  }
+
+  /* Shares out the width, so they stay on one line with Add on a narrow phone. */
+  .composer-options .colors {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+
   .composer-options .color {
-    padding: 11px;
+    flex: 1;
+    justify-content: center;
+    max-width: 42px;
+    padding: 11px 0;
   }
 
   .swatch {
@@ -1351,8 +1382,16 @@ button:disabled {
     font-size: 15px;
   }
 
+  .field .colors {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    flex: 1;
+    gap: 4px;
+  }
+
   .field .color {
-    padding: 8px 9px 8px 6px;
+    min-height: 40px;
+    padding: 0 6px;
   }
 
   .field .swatch {

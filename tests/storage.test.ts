@@ -27,6 +27,7 @@ import {
 } from '../src/storage/notes.ts'
 import {
   addTask,
+  COLORS,
   deleteTask,
   fetchTask,
   fetchTasks,
@@ -114,6 +115,14 @@ test('watching a month reports adding, moving away and deleting', async () => {
   await deleteTask(me, laundry)
   assert.deepEqual(titles(), [])
   stop()
+})
+
+test('every colour can be saved', async () => {
+  const me = newPerson()
+  for (const color of [...COLORS, null]) {
+    const id = await add(me, { title: 'Paint', color })
+    assert.equal((await fetchTask(me, id))?.color, color)
+  }
 })
 
 test('undoing a delete brings the same task back', async () => {

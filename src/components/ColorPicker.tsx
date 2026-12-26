@@ -1,11 +1,9 @@
-import type { Color } from '../storage/tasks.ts'
+import { COLORS, type Color } from '../storage/tasks.ts'
 
-const CHOICES: { color: Color | null; label: string }[] = [
-  { color: null, label: 'None' },
-  { color: 'red', label: 'Red' },
-  { color: 'orange', label: 'Orange' },
-  { color: 'yellow', label: 'Yellow' },
-]
+const CHOICES = [null, ...COLORS].map((color) => ({
+  color,
+  label: color ? color[0]!.toUpperCase() + color.slice(1) : 'None',
+}))
 
 interface Props {
   value: Color | null

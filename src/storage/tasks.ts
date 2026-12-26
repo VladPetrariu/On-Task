@@ -21,7 +21,8 @@ import {
 } from 'firebase/firestore'
 import type { Day } from '../lib/dates.ts'
 
-export const COLORS = ['red', 'orange', 'yellow'] as const
+// Each one also needs a shade in src/styles.css and a place in firestore.rules.
+export const COLORS = ['red', 'orange', 'yellow', 'blue', 'purple', 'pink'] as const
 export type Color = (typeof COLORS)[number]
 
 export interface Subtask {

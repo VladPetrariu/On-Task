@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { parseEnv, promisify } from 'node:util'
 import { addDays, getToday } from '../src/lib/dates.ts'
+import { COLORS } from '../src/storage/tasks.ts'
 import { connectLink, readConnectLink } from '../src/storage/connectLink.ts'
 
 const folder = mkdtempSync(join(tmpdir(), 'on-task-'))
@@ -105,6 +106,16 @@ test('a task can be added, changed, finished and deleted', async () => {
 
   assert.match(await calendar('delete', id), /Deleted this task[^]*Trains leave/)
   await refuses(['show', id], /no task with the id/)
+})
+
+test('a task can have any of the colours', async () => {
+  const help = await calendar()
+  const id = idIn(await calendar('add', 'Paint'))
+  for (const colour of COLORS) {
+    assert.match(help, new RegExp(`--colour .*${colour}`))
+    assert.match(await calendar('edit', id, '--colour', colour), new RegExp(`Paint {2}\\(${colour}\\)`))
+  }
+  await calendar('delete', id)
 })
 
 test('list understands days, ranges, months and the Anytime list', async () => {

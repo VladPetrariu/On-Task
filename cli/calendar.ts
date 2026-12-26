@@ -81,7 +81,7 @@ Option for list, add and edit:
 Options for add and edit:
 
   --day <day>               today, tomorrow, 2026-12-24, or none for the Anytime list
-  --colour <colour>         red, orange, yellow or none
+  --colour <colour>         ${COLORS.join(', ')} or none
   --notes <text>            Replaces any notes already there
   --subtask <text>          Adds a subtask. Can be repeated
 

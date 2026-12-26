@@ -35,7 +35,7 @@ service cloud.firestore {
         && calendar is string && calendar.size() > 0 && calendar.size() <= 100
         && task.title is string && task.title.size() > 0 && task.title.size() <= 500
         && (task.date == null || (task.date is string && task.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')))
-        && (task.color == null || task.color in ['red', 'orange', 'yellow'])
+        && (task.color == null || task.color in ['red', 'orange', 'yellow', 'blue', 'purple', 'pink'])
         && task.done is bool
         && task.notes is string && task.notes.size() <= 50000
         && task.subtasks is list && task.subtasks.size() <= 200
