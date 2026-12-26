@@ -136,6 +136,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  /* Clear of the camera when you hold a phone sideways. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 .bar {
@@ -652,7 +654,7 @@ button:disabled {
 
 .menu {
   position: fixed;
-  inset: calc(54px + env(safe-area-inset-top)) 16px auto auto;
+  inset: calc(54px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) auto auto;
   width: 280px;
   margin: 0;
   padding: 6px;
