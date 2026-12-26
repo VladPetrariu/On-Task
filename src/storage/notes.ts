@@ -63,7 +63,7 @@ export function addNote(store: Store, id: string, fields: Partial<NoteFields>): 
     title: '',
     text: '',
     ...fields,
-    createdAt: serverTimestamp(),
+    createdAt: Timestamp.now(), // see addCalendar
     updatedAt: serverTimestamp(),
   })
 }

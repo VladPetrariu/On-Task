@@ -13,6 +13,7 @@ import {
   renameCalendar,
   restoreCalendar,
   watchCalendars,
+  type Calendar,
 } from '../src/storage/calendars.ts'
 import {
   addNote,
@@ -177,6 +178,19 @@ test('the main calendar is always there and comes first, even once it’s rename
   await renameCalendar(me, school!, 'Uni')
   assert.deepEqual((await fetchCalendars(me)).map(({ name }) => name), ['Home', 'Uni', 'Film'])
   assert.deepEqual(shown, ['Home', 'Uni', 'Film'])
+  stop()
+})
+
+test('a new calendar keeps its place in the list once it reaches the server', async () => {
+  const me = newPerson()
+  const times = new Set<string>()
+  const remember = (calendars: Calendar[]) => {
+    for (const { id, createdAt } of calendars) if (id !== 'main') times.add(createdAt)
+  }
+  const stop = watchCalendars(me, remember, assert.ifError)
+  await addCalendar(me, 'School').saved
+  await fetchCalendars(me)
+  assert.equal(times.size, 1)
   stop()
 })
 

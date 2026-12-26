@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useActions } from '../lib/actions.ts'
 import { FIRST_DAY, isRealDay, LAST_DAY, weekdayName, type Day } from '../lib/dates.ts'
 import { useAutosave } from '../lib/hooks.ts'
+import { calendarOf, type Calendar } from '../storage/calendars.ts'
 import { MAX_NOTES, MAX_TITLE, watchTask, type Store, type Task, type TaskFields } from '../storage/tasks.ts'
 import { AutoTextarea } from './AutoTextarea.tsx'
 import { ColorPicker } from './ColorPicker.tsx'
@@ -10,17 +11,19 @@ import { SubtaskList } from './SubtaskList.tsx'
 
 interface Props {
   store: Store
+  calendars: Calendar[]
   /** The task as it was when you clicked it. */
   opened: Task
   onClose: () => void
 }
 
 /** A task opened up, with everything about it. There's no save button: changes save themselves. */
-export function TaskDetail({ store, opened, onClose }: Props) {
+export function TaskDetail({ store, calendars, opened, onClose }: Props) {
   const { change, remove } = useActions()
   const dialog = useRef<HTMLDialogElement>(null)
   const notesId = useId()
   const dayId = useId()
+  const calendarId = useId()
 
   // Follows the task itself, so it stays open if you move it to another month
   // and shows changes made on your other devices.
@@ -138,6 +141,26 @@ export function TaskDetail({ store, opened, onClose }: Props) {
             <span className="field-note">In your Anytime list</span>
           )}
         </div>
+
+        {calendars.length > 1 && (
+          <div className="field">
+            <label className="field-name" htmlFor={calendarId}>
+              Calendar
+            </label>
+            <select
+              id={calendarId}
+              className="calendar-input"
+              value={calendarOf(task, calendars).id}
+              onChange={(event) => save({ calendar: event.target.value, order: Date.now() })}
+            >
+              {calendars.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <SubtaskList subtasks={subtasks} onChange={setSubtasks} />
 

@@ -3,10 +3,12 @@ import { isAwayAtGoogle } from '../storage/firebase.ts'
 
 /** What a reload would interrupt or lose. Add to this if the app gets more of it. */
 const BUSY = [
-  'dialog[open]', // a task
+  'dialog[open]', // a task, or the sidebar where it slides over the page
   '.menu:popover-open',
   '.composer:focus-within',
   '.composer-title:not(:placeholder-shown)', // typed, but not added yet
+  '.name-box', // naming a calendar
+  '.note textarea:focus',
   '.notice', // it may offer Undo
   '[data-dragging]',
   '.google:disabled', // signing in, in a second window

@@ -59,8 +59,9 @@ export function MonthScroller({ ref, month, onMonth, today, children }: Props) {
 
   // The month you asked for and how far down it is, until you scroll by hand.
   const goal = useRef<{ month: Month; top: number } | null>({ month, top: 0 })
-  // The week at the top of the screen, and how far down the calendar it is.
-  const place = useRef<{ week: Element; top: number } | null>(null)
+  // The week at the top of the screen, how far down the calendar it is, and how much of
+  // it is above the screen.
+  const place = useRef<{ week: Element; top: number; hidden: number } | null>(null)
   // How far the calendar has been moved up to make room for what was added above you.
   const lifted = useRef(0)
 
@@ -69,7 +70,7 @@ export function MonthScroller({ ref, month, onMonth, today, children }: Props) {
     if (box.current!.scrollTop <= 0) lower()
     const { top, bottom } = box.current!.getBoundingClientRect()
     const week = weekAt(box.current!, top)
-    place.current = { week, top: topOf(week) }
+    place.current = { week, top: topOf(week), hidden: top - week.getBoundingClientRect().top }
     const middle = weekAt(box.current!, (top + bottom) / 2).dataset.month!
     setPassing(middle)
     if (!goal.current) onMonth(middle)
@@ -100,7 +101,16 @@ export function MonthScroller({ ref, month, onMonth, today, children }: Props) {
    */
   function stay(isResized: boolean) {
     const { scrollTop } = box.current!
-    const moved = place.current?.week.isConnected ? topOf(place.current.week) - place.current.top : 0
+    let moved = 0
+    if (place.current?.week.isConnected) {
+      const { week, top, hidden } = place.current
+      moved = topOf(week) - top
+      // In an emptier calendar, a week can be so much shorter that none of it would be left on the screen.
+      if (hidden >= week.getBoundingClientRect().height) {
+        moved -= hidden
+        place.current.hidden = 0
+      }
+    }
     if (Math.abs(moved) >= 1) {
       if (isResized) {
         box.current!.scrollTo({ top: scrollTop + moved, behavior: 'instant' })

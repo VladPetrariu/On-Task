@@ -7,8 +7,8 @@ export function ConnectTool({ user, tool }: { user: User; tool: string }) {
       <img src="/icon.svg" alt="" width={72} height={72} />
       <h1>Connect this computer?</h1>
       <p>
-        On Task’s command-line tool, and Claude when you ask it, will be able to see, change and delete the tasks in{' '}
-        <b>{user.email}</b>. Only connect if you just asked for this.
+        On Task’s command-line tool, and Claude when you ask it, will be able to see, change and delete the tasks,
+        calendars and notes in <b>{user.email}</b>. Only connect if you just asked for this.
       </p>
       <button type="button" className="google" onClick={() => handOver(user, tool)}>
         Connect

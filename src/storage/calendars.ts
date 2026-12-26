@@ -55,7 +55,8 @@ export function calendarOf(task: Task, calendars: Calendar[]): Calendar {
 
 export function addCalendar(store: Store, name: string): { id: string; saved: Promise<void> } {
   const ref = doc(calendarsOf(store))
-  return { id: ref.id, saved: setDoc(ref, { name, createdAt: serverTimestamp() }) }
+  // This device's own time. The server's isn't known until later, and then the list would change order.
+  return { id: ref.id, saved: setDoc(ref, { name, createdAt: Timestamp.now() }) }
 }
 
 export function renameCalendar(store: Store, calendar: Calendar, name: string): Promise<void> {

@@ -43,8 +43,9 @@ export function AccountMenu({ user, store, onNotice }: Props) {
 
   return (
     <>
-      <button type="button" className="avatar" popoverTarget="account-menu" aria-label="Account and downloads">
-        {name[0]!.toUpperCase()}
+      <button type="button" className="account" popoverTarget="account-menu" aria-label={`Account and downloads, ${name}`}>
+        <span className="avatar">{name[0]!.toUpperCase()}</span>
+        <span className="account-name">{name}</span>
       </button>
       <div id="account-menu" className="menu" popover="auto">
         <div className="menu-who">
