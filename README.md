@@ -15,7 +15,7 @@ I currently use Notion as my calendar and it works fine. I just wanted to create
 
 ## What it does
 
-- **Calendar:** add tasks to any day, and drag them around when plans change.
+- **Calendar:** scroll through the months, add tasks to any day, and drag them around when plans change.
 - **Colours:** red, orange, yellow or none, to show what type of task it is.
 - **Task done:** darkens a task so I can see what's left at a glance.
 - **Details:** clicking a task opens it, with room for subtasks and notes.

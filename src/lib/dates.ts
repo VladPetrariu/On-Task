@@ -39,16 +39,27 @@ export function addMonths(month: Month, count: number): Month {
   return monthOf(toDay(date))
 }
 
-/** The days to draw for a month: whole weeks, Sunday to Saturday. */
-export function daysInGrid(month: Month): Day[] {
-  const first = `${month}-01`
-  const last = addDays(`${addMonths(month, 1)}-01`, -1)
-  const start = addDays(first, -toDate(first).getDay())
-  const end = addDays(last, 6 - toDate(last).getDay())
+/** A month with the ones before and after it, up to so many months away. */
+export function monthsAround(month: Month, reach: number): Month[] {
+  const months: Month[] = []
+  for (let count = -reach; count <= reach; count++) months.push(addMonths(month, count))
+  return months
+}
 
-  const days: Day[] = []
-  for (let day = start; day <= end; day = addDays(day, 1)) days.push(day)
-  return days
+/**
+ * The weeks to draw for a month, each as its Sunday. Months run on from one another,
+ * so a week that two of them share is only drawn once, with the later one. That way
+ * every month starts with the week its 1st is in.
+ */
+export function weeksOf(month: Month): Day[] {
+  const next = startOfWeek(`${addMonths(month, 1)}-01`)
+  const weeks: Day[] = []
+  for (let week = startOfWeek(`${month}-01`); week < next; week = addDays(week, 7)) weeks.push(week)
+  return weeks
+}
+
+function startOfWeek(day: Day): Day {
+  return addDays(day, -toDate(day).getDay())
 }
 
 export const FIRST_DAY = '2000-01-01'

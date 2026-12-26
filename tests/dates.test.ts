@@ -1,28 +1,36 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDays, addMonths, daysInGrid, isRealDay, isWeekend, toDate, toDay } from '../src/lib/dates.ts'
+import {
+  addDays,
+  addMonths,
+  FIRST_DAY,
+  isRealDay,
+  isWeekend,
+  LAST_DAY,
+  monthOf,
+  toDate,
+  toDay,
+  weeksOf,
+} from '../src/lib/dates.ts'
 
-test('a month is drawn as whole weeks from Sunday to Saturday', () => {
-  const december = daysInGrid('2026-12')
-  assert.equal(december[0], '2026-11-29')
-  assert.equal(december.at(-1), '2027-01-02')
-  assert.equal(december.length, 35)
+test('a month starts with the week its 1st is in', () => {
+  assert.deepEqual(weeksOf('2026-12'), ['2026-11-29', '2026-12-06', '2026-12-13', '2026-12-20'])
+  assert.deepEqual(weeksOf('2027-01'), ['2026-12-27', '2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24'])
 })
 
-test('a month that starts on Sunday and ends on Saturday gets no extra weeks', () => {
-  const february = daysInGrid('2026-02')
-  assert.equal(february[0], '2026-02-01')
-  assert.equal(february.at(-1), '2026-02-28')
-  assert.equal(february.length, 28)
+test('a month that starts on Sunday shares no week with the one before', () => {
+  assert.equal(weeksOf('2026-01').at(-1), '2026-01-25')
+  assert.equal(weeksOf('2026-02')[0], '2026-02-01')
 })
 
-test('every grid in ten years has whole weeks and no repeated or skipped day', () => {
-  for (let month = '2024-01'; month < '2034-01'; month = addMonths(month, 1)) {
-    const days = daysInGrid(month)
-    assert.equal(days.length % 7, 0, month)
-    assert.equal(new Set(days).size, days.length, month)
-    assert.equal(toDate(days[0]!).getDay(), 0, month)
-    days.slice(1).forEach((day, index) => assert.equal(day, addDays(days[index]!, 1)))
+test('scrolling from one end to the other shows every week once', () => {
+  let expected = weeksOf(monthOf(FIRST_DAY))[0]!
+  for (let month = monthOf(FIRST_DAY); month <= monthOf(LAST_DAY); month = addMonths(month, 1)) {
+    for (const week of weeksOf(month)) {
+      assert.equal(week, expected, month)
+      assert.equal(toDate(week).getDay(), 0, week)
+      expected = addDays(week, 7)
+    }
   }
 })
 

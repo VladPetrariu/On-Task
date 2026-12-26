@@ -42,8 +42,14 @@ export function DragArea({ className, children }: { className: string; children:
 
   return (
     <DragContext value={drag}>
-      {/* Drop zones stop this event, so it only arrives when you're not over one. */}
-      <div className={className} onDragOver={() => setTarget(null)}>
+      <div
+        className={className}
+        // Drop zones stop this event, so it only arrives when you're not over one.
+        onDragOver={() => setTarget(null)}
+        // The mouse doesn't move during a drag, only the task does, so by now it has ended.
+        // The browser doesn't always say so if the card has scrolled far away since.
+        onMouseMove={task ? drag.end : undefined}
+      >
         {children}
       </div>
     </DragContext>

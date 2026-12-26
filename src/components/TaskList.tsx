@@ -7,9 +7,11 @@ interface Props {
   tasks: Task[]
   /** While dragging: the position to mark as the landing spot. */
   dropIndex?: number | null
+  /** -1 leaves the tasks out when moving around with the Tab key. */
+  tabIndex?: 0 | -1
 }
 
-export function TaskList({ tasks, dropIndex = null }: Props) {
+export function TaskList({ tasks, dropIndex = null, tabIndex = 0 }: Props) {
   if (tasks.length === 0) return null
   const last = tasks.length - 1
   return (
@@ -18,6 +20,7 @@ export function TaskList({ tasks, dropIndex = null }: Props) {
         <TaskCard
           key={task.id}
           task={task}
+          tabIndex={tabIndex}
           drop={dropIndex === index ? 'before' : index === last && dropIndex! > last ? 'after' : undefined}
         />
       ))}
@@ -25,7 +28,7 @@ export function TaskList({ tasks, dropIndex = null }: Props) {
   )
 }
 
-function TaskCard({ task, drop }: { task: Task; drop?: 'before' | 'after' }) {
+function TaskCard({ task, tabIndex, drop }: { task: Task; tabIndex: 0 | -1; drop?: 'before' | 'after' }) {
   const { change, open } = useActions()
   const draggable = useDraggable(task)
   const finished = task.subtasks.filter((subtask) => subtask.done).length
@@ -41,6 +44,7 @@ function TaskCard({ task, drop }: { task: Task; drop?: 'before' | 'after' }) {
       <input
         type="checkbox"
         className="check"
+        tabIndex={tabIndex}
         aria-label={`Task done: ${task.title}`}
         checked={task.done}
         onChange={(event) => change(task.id, { done: event.target.checked })}
@@ -49,7 +53,7 @@ function TaskCard({ task, drop }: { task: Task; drop?: 'before' | 'after' }) {
       <div
         className="card-open"
         role="button"
-        tabIndex={0}
+        tabIndex={tabIndex}
         onClick={() => open(task)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' && event.key !== ' ') return

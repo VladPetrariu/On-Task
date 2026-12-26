@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, ListTodo, PanelRight } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionsContext, type Actions } from '../lib/actions.ts'
-import { addMonths, getToday, monthName, monthOf, type Day, type Month } from '../lib/dates.ts'
+import { addMonths, getToday, monthName, monthOf, type Day } from '../lib/dates.ts'
 import { DragArea } from '../lib/drag.tsx'
 import { useMediaQuery, useOnline, useToday } from '../lib/hooks.ts'
 import { useTasks } from '../lib/useTasks.ts'
@@ -9,6 +9,7 @@ import { db, type User } from '../storage/firebase.ts'
 import { addTask, deleteTask, restoreTask, updateTask, type Store, type Task } from '../storage/tasks.ts'
 import { AccountMenu } from './AccountMenu.tsx'
 import { AnytimeList } from './AnytimeList.tsx'
+import type { Scroller } from './MonthScroller.tsx'
 import { MonthView } from './MonthView.tsx'
 import { NoticeArea, type Notice } from './NoticeArea.tsx'
 import { PhoneMonth } from './PhoneMonth.tsx'
@@ -23,6 +24,7 @@ export function Planner({ user }: { user: User }) {
   const online = useOnline()
   const isPhone = useMediaQuery('(max-width: 759px)')
 
+  const calendar = useRef<Scroller>(null)
   const [month, setMonth] = useState(() => monthOf(getToday()))
   const [selectedDay, setSelectedDay] = useState(getToday) // phone only
   const [tab, setTab] = useState<'calendar' | 'anytime'>('calendar') // phone only
@@ -60,12 +62,15 @@ export function Planner({ user }: { user: User }) {
 
   function showDay(day: Day) {
     setSelectedDay(day)
-    setMonth(monthOf(day))
+    calendar.current!.show(monthOf(day))
   }
 
-  function showMonth(next: Month) {
-    showDay(next === monthOf(today) ? today : `${next}-01`)
-  }
+  // Once you've scrolled to another month, choose a day in it: today, or else the 1st.
+  useEffect(() => {
+    const choose = (day: Day) => (monthOf(day) === month ? day : monthOf(today) === month ? today : `${month}-01`)
+    const timer = setTimeout(() => setSelectedDay(choose), 150)
+    return () => clearTimeout(timer)
+  }, [month, today])
 
   function toggleSideList() {
     setSideListOpen(!sideListOpen)
@@ -90,13 +95,13 @@ export function Planner({ user }: { user: User }) {
           </h1>
           {showsMonth && (
             <nav className="bar-nav" aria-label="Month">
-              <button type="button" className="icon-button" aria-label="Previous month" onClick={() => showMonth(addMonths(month, -1))}>
+              <button type="button" className="icon-button" aria-label="Previous month" onClick={() => calendar.current!.show(addMonths(month, -1))}>
                 <ChevronLeft size={18} />
               </button>
               <button type="button" className="plain-button" onClick={() => showDay(today)}>
                 Today
               </button>
-              <button type="button" className="icon-button" aria-label="Next month" onClick={() => showMonth(addMonths(month, 1))}>
+              <button type="button" className="icon-button" aria-label="Next month" onClick={() => calendar.current!.show(addMonths(month, 1))}>
                 <ChevronRight size={18} />
               </button>
             </nav>
@@ -125,14 +130,22 @@ export function Planner({ user }: { user: User }) {
         {isPhone ? (
           <main className="phone">
             {tab === 'calendar' ? (
-              <PhoneMonth month={month} today={today} selected={selectedDay} onSelect={showDay} byDay={byDay} />
+              <PhoneMonth
+                ref={calendar}
+                month={month}
+                onMonth={setMonth}
+                today={today}
+                selected={selectedDay}
+                onSelect={showDay}
+                byDay={byDay}
+              />
             ) : (
               <AnytimeList tasks={anytime} />
             )}
           </main>
         ) : (
           <main className="workspace">
-            <MonthView month={month} today={today} byDay={byDay} />
+            <MonthView ref={calendar} month={month} onMonth={setMonth} today={today} byDay={byDay} />
             {sideListOpen && <AnytimeList tasks={anytime} />}
           </main>
         )}

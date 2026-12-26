@@ -1,11 +1,15 @@
-import { daysInGrid, formatDay, monthOf, WEEKDAYS, type Day, type Month } from '../lib/dates.ts'
+import type { Ref } from 'react'
+import { formatDay, monthOf, type Day, type Month } from '../lib/dates.ts'
 import { useDropZone } from '../lib/drag.tsx'
 import type { Task } from '../storage/tasks.ts'
 import { Composer } from './Composer.tsx'
+import { MonthScroller, type Scroller } from './MonthScroller.tsx'
 import { TaskList } from './TaskList.tsx'
 
 interface Props {
+  ref: Ref<Scroller>
   month: Month
+  onMonth: (month: Month) => void
   today: Day
   selected: Day
   onSelect: (day: Day) => void
@@ -13,19 +17,14 @@ interface Props {
 }
 
 /** The calendar for small screens: a compact month, with the chosen day's tasks below. */
-export function PhoneMonth({ month, today, selected, onSelect, byDay }: Props) {
+export function PhoneMonth({ selected, onSelect, byDay, ...scroller }: Props) {
+  const { month, today } = scroller
   const tasks = byDay.get(selected) ?? []
   return (
     <div className="phone-month">
-      <div className="weekdays" aria-hidden="true">
-        {WEEKDAYS.map((weekday) => (
-          <span key={weekday}>{weekday}</span>
-        ))}
-      </div>
-      <div className="phone-days">
-        {daysInGrid(month).map((day) => (
+      <MonthScroller {...scroller}>
+        {(day) => (
           <PhoneDay
-            key={day}
             day={day}
             isToday={day === today}
             isOutside={monthOf(day) !== month}
@@ -33,8 +32,8 @@ export function PhoneMonth({ month, today, selected, onSelect, byDay }: Props) {
             tasks={byDay.get(day) ?? []}
             onSelect={() => onSelect(day)}
           />
-        ))}
-      </div>
+        )}
+      </MonthScroller>
       <section className="phone-tasks" aria-labelledby="phone-day-name">
         <h2 id="phone-day-name">{formatDay(selected)}</h2>
         <TaskList tasks={tasks} />
@@ -60,6 +59,7 @@ function PhoneDay({ day, isToday, isOutside, isSelected, tasks, onSelect }: Phon
     <button
       type="button"
       className="phone-day"
+      tabIndex={isOutside ? -1 : 0}
       aria-label={`${formatDay(day)}, ${count}`}
       aria-pressed={isSelected}
       data-today={isToday || undefined}

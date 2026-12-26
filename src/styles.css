@@ -204,36 +204,64 @@ button:disabled {
   min-height: 0;
 }
 
-/* ---------- Month grid ---------- */
-
-.month {
-  display: grid;
-  flex: 1;
-  grid-template-rows: auto 1fr;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 0 20px 20px;
-}
+/* ---------- Scrolling through months ---------- */
 
 .weekdays,
-.days {
+.week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .weekdays {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   padding: 6px 0;
-  background: var(--page);
   color: var(--text-soft);
   font-size: 12px;
   text-align: center;
 }
 
-.days {
-  border-top: 1px solid var(--line);
+.weeks {
+  overflow-y: auto;
+  overflow-anchor: none; /* MonthScroller keeps your place, the same way in every browser */
+  overscroll-behavior: contain;
+  scrollbar-width: none; /* it would be tiny, with this many months */
+}
+
+.weeks::-webkit-scrollbar {
+  display: none; /* the same, for Safari before 18.2 */
+}
+
+.week {
+  min-height: var(--week-height);
+}
+
+/* A month that isn't drawn is as tall as when you last saw it, or as an empty one. */
+.month-part {
+  min-height: calc(var(--weeks) * var(--week-height));
+}
+
+.month-part:empty {
+  min-height: var(--seen, calc(var(--weeks) * var(--week-height)));
+}
+
+/* ---------- Month grid ---------- */
+
+.month {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 20px;
+}
+
+.month .weekdays {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Five weeks fill the screen, and the start of a sixth shows that there's more. */
+.month .weeks {
+  --week-height: max(112px, (100cqh - 34px) / 5);
+  flex: 1;
+  container-type: size;
   border-left: 1px solid var(--line);
 }
 
@@ -241,10 +269,18 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-height: 112px;
   padding: 6px;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+}
+
+/* A brighter line where one month ends and the next begins. */
+.day[data-last-week] {
+  border-bottom-color: var(--line-strong);
+}
+
+.day[data-last-day]:not(:last-child) {
+  border-right-color: var(--line-strong);
 }
 
 .day[data-weekend] {
@@ -269,6 +305,7 @@ button:disabled {
   line-height: 24px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  transition: color 0.15s;
 }
 
 .day[data-outside] .day-number {
@@ -1064,14 +1101,20 @@ button:disabled {
   padding: 0 12px 24px;
 }
 
-.phone-month .weekdays {
-  position: static;
+/* Room for the longest month, and it always comes to rest at the start of one. */
+.phone-month .weeks {
+  --week-height: 48px;
+  height: calc(6 * var(--week-height));
+  scroll-snap-type: y mandatory;
 }
 
-.phone-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.phone-month .month-part {
+  scroll-snap-align: start;
+}
+
+.phone-month .week {
   gap: 2px;
+  padding-bottom: 2px;
 }
 
 .phone-day {
@@ -1079,7 +1122,6 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  height: 50px;
   padding-top: 5px;
   border-radius: 9px;
 }
