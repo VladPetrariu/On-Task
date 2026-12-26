@@ -622,7 +622,6 @@ button:disabled {
   border: 1px solid var(--line-strong);
   border-radius: 7px;
   background: var(--card);
-  scroll-margin: 10px;
 }
 
 .composer-title {
@@ -686,6 +685,12 @@ button:disabled {
   width: clamp(260px, 20vw, 300px);
   padding: 4px 20px 20px 4px;
   overflow-y: auto;
+}
+
+.anytime-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .anytime h2 {
@@ -1234,6 +1239,31 @@ button:disabled {
   font-weight: 650;
 }
 
+/* Scrolling to a task leaves room for the button below, which would cover it. */
+.phone-tasks .card {
+  scroll-margin-bottom: 70px;
+}
+
+/* Stays in reach at the bottom, however many tasks there are. */
+.phone-add {
+  position: sticky;
+  bottom: 10px;
+  z-index: 2; /* above the tick boxes */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--page);
+  /* Hides the tasks around it as they scroll past. */
+  box-shadow: 0 0 0 10px var(--page), 0 10px 0 10px var(--page);
+  color: var(--text-soft);
+  font-size: 16px;
+  font-weight: 550;
+}
+
 .tabs {
   display: flex;
   padding-bottom: env(safe-area-inset-bottom);
@@ -1285,7 +1315,7 @@ button:disabled {
   }
 
   /* The bar already says Anytime. */
-  .phone .anytime h2 {
+  .phone .anytime-top {
     display: none;
   }
 
@@ -1384,6 +1414,11 @@ button:disabled {
 
   .notice-area {
     bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  /* The calendar has a button for adding a task there, which stays free. */
+  .planner:has(.phone-add) .notice-area {
+    bottom: calc(126px + env(safe-area-inset-bottom));
   }
 
   .detail {

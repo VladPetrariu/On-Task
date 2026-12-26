@@ -25,7 +25,8 @@ export function AutoTextarea({ ref, value, ...props }: ComponentProps<'textarea'
       const page = element.parentElement!
       page.style.minHeight = `${page.offsetHeight}px`
       element.style.height = 'auto'
-      element.style.height = `${element.scrollHeight}px`
+      // It has no height while it isn't visible yet. One line is a better start than none.
+      if (element.scrollHeight) element.style.height = `${element.scrollHeight}px`
       page.style.minHeight = ''
     }
     fit()

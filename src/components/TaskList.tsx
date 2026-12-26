@@ -36,6 +36,7 @@ function TaskCard({ task, tabIndex, drop }: { task: Task; tabIndex: 0 | -1; drop
   return (
     <li
       className="card"
+      data-id={task.id}
       data-color={task.color}
       data-done={task.done || undefined}
       data-drop={drop}

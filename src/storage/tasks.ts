@@ -82,18 +82,43 @@ export function watchTasks(
   return onSnapshot(find(store, which), (found) => onTasks(toTasks(found)), onError)
 }
 
-/** Like watchTasks, for one task. Gives null once it has been deleted. */
+// Tasks that were just added and may not have reached the server yet.
+const arriving = new Map<string, Promise<unknown>>()
+
+function arrive(id: string, saved: Promise<void>): Promise<void> {
+  arriving.set(id, saved.catch(() => {}).then(() => arriving.delete(id)))
+  return saved
+}
+
+/**
+ * Like watchTasks, for one task. Gives null once it has been deleted.
+ *
+ * For a task that was just added, this starts once the server has it, so not while
+ * you're offline. If you ask any sooner, the server can answer that there's no such task.
+ */
 export function watchTask(
   store: Store,
   id: string,
   onTask: (task: Task | null) => void,
   onError: (error: Error) => void,
 ): () => void {
-  return onSnapshot(
-    doc(tasksOf(store), id),
-    (found) => onTask(found.exists() ? toTask(found) : null),
-    onError,
-  )
+  let stop: (() => void) | null = null
+  let isStopped = false
+  const start = () => {
+    if (isStopped) return
+    stop = onSnapshot(
+      doc(tasksOf(store), id),
+      (found) => onTask(found.exists() ? toTask(found) : null),
+      onError,
+    )
+  }
+  const arrival = arriving.get(id)
+  if (arrival) arrival.then(start)
+  else start()
+  return () => {
+    isStopped = true
+    stop?.()
+  }
 }
 
 /**
@@ -127,7 +152,25 @@ export function addTask(store: Store, task: NewTask): { id: string; saved: Promi
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   })
-  return { id: ref.id, saved }
+  return { id: ref.id, saved: arrive(ref.id, saved) }
+}
+
+/** What the screen for a new task starts with. It has no id until it's added. */
+export function blankTask(date: Day | null, calendar: string): Task {
+  const now = new Date().toISOString()
+  return {
+    id: '',
+    calendar,
+    title: '',
+    date,
+    color: null,
+    done: false,
+    notes: '',
+    subtasks: [],
+    order: Date.now(),
+    createdAt: now,
+    updatedAt: now,
+  }
 }
 
 export function updateTask(store: Store, id: string, changes: Partial<TaskFields>): Promise<void> {
@@ -140,7 +183,7 @@ export function deleteTask(store: Store, id: string): Promise<void> {
 
 /** Puts back a task that was just deleted. */
 export function restoreTask(store: Store, task: Task): Promise<void> {
-  return setDoc(doc(tasksOf(store), task.id), toStored(task))
+  return arrive(task.id, setDoc(doc(tasksOf(store), task.id), toStored(task)))
 }
 
 /** For calendars.ts, which deletes and restores a calendar together with its tasks. */

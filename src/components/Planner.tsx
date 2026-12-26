@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, ListTodo, PanelRight, Trash2 } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, ListTodo, PanelRight, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionsContext, type Actions } from '../lib/actions.ts'
 import { addMonths, getToday, monthName, monthOf, type Day } from '../lib/dates.ts'
@@ -9,7 +9,7 @@ import { nameOf, usePages } from '../lib/usePages.ts'
 import { useTasks } from '../lib/useTasks.ts'
 import { db, type User } from '../storage/firebase.ts'
 import type { Note } from '../storage/notes.ts'
-import { addTask, deleteTask, restoreTask, updateTask, type Store, type Task } from '../storage/tasks.ts'
+import { addTask, blankTask, deleteTask, restoreTask, updateTask, type Store, type Task } from '../storage/tasks.ts'
 import { AccountMenu } from './AccountMenu.tsx'
 import { AnytimeList } from './AnytimeList.tsx'
 import type { Scroller } from './MonthScroller.tsx'
@@ -35,7 +35,11 @@ export function Planner({ user }: { user: User }) {
   const [tab, setTab] = useKept<'calendar' | 'anytime'>('tab', () => 'calendar') // phone only
   const [sideListOpen, setSideListOpen] = useState(startsWithSideList)
   const [openTask, setOpenTask] = useState<Task | null>(null)
-  const closeTask = useCallback(() => setOpenTask(null), [])
+  const justAdded = useRef<string>(undefined)
+  const closeTask = useCallback((added?: string) => {
+    justAdded.current = added
+    setOpenTask(null)
+  }, [])
   const [notice, setNotice] = useState<Notice | null>(null)
 
   const loadingFailed = useCallback((error: Error) => {
@@ -55,12 +59,25 @@ export function Planner({ user }: { user: User }) {
   const sidebarButton = useRef<HTMLButtonElement>(null)
   const { byDay, anytime } = useTasks(store, month, pages, loadingFailed)
 
+  // A task you just added goes at the end of its list, which can be off the screen.
+  useEffect(() => {
+    const card = justAdded.current && document.querySelector(`.card[data-id="${justAdded.current}"]`)
+    if (!card) return // nothing was added, or it's still on its way here
+    card.scrollIntoView({ block: 'nearest' })
+    justAdded.current = undefined
+  }, [openTask, byDay, anytime])
+
   const actions = useMemo<Actions>(() => {
     return {
       // New tasks go into the calendar you're looking at.
-      add: (task) => save(addTask(store, { calendar: calendarId, ...task }).saved),
+      add(task) {
+        const { id, saved } = addTask(store, { calendar: calendarId, ...task })
+        save(saved)
+        return id
+      },
       change: (id, changes) => save(updateTask(store, id, changes)),
       open: setOpenTask,
+      start: (day) => setOpenTask(blankTask(day, calendarId)),
       remove(task) {
         setOpenTask(null)
         save(deleteTask(store, task.id))
@@ -147,6 +164,16 @@ export function Planner({ user }: { user: User }) {
               <PanelRight size={18} />
             </button>
           )}
+          {!noteId && !showsMonth && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Add a task without a day"
+              onClick={() => actions.start(null)}
+            >
+              <Plus size={22} />
+            </button>
+          )}
           {pages.note && (
             <button
               type="button"
@@ -181,10 +208,10 @@ export function Planner({ user }: { user: User }) {
             />
           )
         ) : isPhone ? (
-          <main className="phone">
+          // Starting afresh for each list opens it at the top.
+          <main key={`${tab} ${calendarId}`} className="phone">
             {tab === 'calendar' ? (
               <PhoneMonth
-                key={calendarId} // so what you were typing is added to the calendar you typed it in
                 ref={calendar}
                 month={month}
                 onMonth={setMonth}
@@ -194,12 +221,13 @@ export function Planner({ user }: { user: User }) {
                 byDay={byDay}
               />
             ) : (
-              <AnytimeList key={calendarId} tasks={anytime} />
+              <AnytimeList tasks={anytime} />
             )}
           </main>
         ) : (
           <main className="workspace">
             <MonthView ref={calendar} month={month} onMonth={setMonth} today={today} byDay={byDay} />
+            {/* Afresh for each calendar, so anything you were typing is added to the one you typed it in. */}
             {sideListOpen && <AnytimeList key={calendarId} tasks={anytime} />}
           </main>
         )}

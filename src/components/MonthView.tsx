@@ -1,9 +1,9 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useState, type MouseEvent, type Ref } from 'react'
+import type { MouseEvent, Ref } from 'react'
+import { useActions } from '../lib/actions.ts'
 import { addDays, formatDay, isWeekend, monthOf, shortMonthName, type Day, type Month } from '../lib/dates.ts'
 import { useDropZone } from '../lib/drag.tsx'
 import type { Task } from '../storage/tasks.ts'
-import { Composer } from './Composer.tsx'
 import { MonthScroller, type Scroller } from './MonthScroller.tsx'
 import { TaskList } from './TaskList.tsx'
 
@@ -18,9 +18,6 @@ interface Props {
 /** The full calendar, for screens wide enough to read task names inside each day. */
 export function MonthView({ byDay, ...scroller }: Props) {
   const { month, today } = scroller
-  // The day with an open "new task" box, if any.
-  const [addingTo, setAddingTo] = useState<Day | null>(null)
-
   return (
     <div className="month">
       <MonthScroller {...scroller}>
@@ -30,9 +27,6 @@ export function MonthView({ byDay, ...scroller }: Props) {
             isToday={day === today}
             isOutside={monthOf(day) !== month}
             tasks={byDay.get(day) ?? []}
-            adding={addingTo === null ? 'none' : addingTo === day ? 'here' : 'elsewhere'}
-            onAdd={() => setAddingTo(day)}
-            onClose={() => setAddingTo((current) => (current === day ? null : current))}
           />
         )}
       </MonthScroller>
@@ -45,31 +39,25 @@ interface DayCellProps {
   isToday: boolean
   isOutside: boolean
   tasks: Task[]
-  /** Where a "new task" box is open right now. */
-  adding: 'here' | 'elsewhere' | 'none'
-  onAdd: () => void
-  onClose: () => void
 }
 
-function DayCell({ day, isToday, isOutside, tasks, adding, onAdd, onClose }: DayCellProps) {
+function DayCell({ day, isToday, isOutside, tasks }: DayCellProps) {
+  const { start } = useActions()
   const { dropIndex, zoneProps } = useDropZone(day, tasks)
   // Tab only visits the month on show, not the ones ready above and below it.
   const tabIndex = isOutside ? -1 : 0
 
-  // If you scroll far away with the box open, it shouldn't be open again when you're back.
-  useEffect(() => onClose, [])
-
-  // These react to the mouse going down, not to the finished click. An open box
-  // closes in between, which moves the rows and could make the click miss.
-  function openBox(event: MouseEvent) {
-    event.preventDefault() // keeps the cursor in the box that opens
-    onAdd()
+  // Reacts to the mouse going down. An open task closes as it goes down on the dimmed
+  // area, and the rest of that click can land on the day underneath.
+  function pressEmptySpace(event: MouseEvent) {
+    if (event.button !== 0 || (event.target as Element).closest('.card, button')) return
+    event.preventDefault() // keeps the cursor in the name of the new task
+    startOnce(event)
   }
 
-  function clickEmptySpace(event: MouseEvent) {
-    if (event.button !== 0 || (event.target as Element).closest('.card, .composer, button')) return
-    // If a box is open somewhere, this click only closes it.
-    if (adding === 'none') openBox(event)
+  // The second half of a double click may have closed a task with its first half.
+  function startOnce(event: MouseEvent) {
+    if (event.detail < 2) start(day)
   }
 
   return (
@@ -82,7 +70,7 @@ function DayCell({ day, isToday, isOutside, tasks, adding, onAdd, onClose }: Day
       data-last-week={monthOf(addDays(day, 7)) !== monthOf(day) || undefined}
       data-last-day={monthOf(addDays(day, 1)) !== monthOf(day) || undefined}
       data-receiving={dropIndex !== null || undefined}
-      onMouseDown={clickEmptySpace}
+      onMouseDown={pressEmptySpace}
       {...zoneProps}
     >
       <header className="day-top">
@@ -91,8 +79,7 @@ function DayCell({ day, isToday, isOutside, tasks, adding, onAdd, onClose }: Day
           className="day-add"
           tabIndex={tabIndex}
           aria-label={`Add a task on ${formatDay(day)}`}
-          onMouseDown={openBox}
-          onClick={onAdd}
+          onClick={startOnce}
         >
           <Plus size={16} />
         </button>
@@ -101,7 +88,6 @@ function DayCell({ day, isToday, isOutside, tasks, adding, onAdd, onClose }: Day
         </time>
       </header>
       <TaskList tasks={tasks} dropIndex={dropIndex} tabIndex={tabIndex} />
-      {adding === 'here' && <Composer date={day} placeholder="New task" tasksAbove={tasks?.length} onClose={onClose} />}
     </section>
   )
 }

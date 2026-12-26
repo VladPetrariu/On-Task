@@ -1,5 +1,5 @@
 import { Check, Trash2, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import { useActions } from '../lib/actions.ts'
 import { FIRST_DAY, isRealDay, LAST_DAY, weekdayName, type Day } from '../lib/dates.ts'
 import { useAutosave } from '../lib/hooks.ts'
@@ -9,17 +9,22 @@ import { AutoTextarea } from './AutoTextarea.tsx'
 import { ColorPicker } from './ColorPicker.tsx'
 import { SubtaskList } from './SubtaskList.tsx'
 
+/** For a new task you wrote something in, but never named. */
+const UNTITLED = 'Untitled'
+
 interface Props {
   store: Store
   calendars: Calendar[]
-  /** The task as it was when you clicked it. */
+  /** The task as it was when you clicked it, or a blank one, without an id, to add a new task. */
   opened: Task
-  onClose: () => void
+  /** Given the id of a new task, if it went into the list you started it from. */
+  onClose: (added?: string) => void
 }
 
 /** A task opened up, with everything about it. There's no save button: changes save themselves. */
 export function TaskDetail({ store, calendars, opened, onClose }: Props) {
-  const { change, remove } = useActions()
+  const { add, change, remove } = useActions()
+  const isNew = opened.id === ''
   const dialog = useRef<HTMLDialogElement>(null)
   const notesId = useId()
   const dayId = useId()
@@ -28,43 +33,107 @@ export function TaskDetail({ store, calendars, opened, onClose }: Props) {
   // Follows the task itself, so it stays open if you move it to another month
   // and shows changes made on your other devices.
   const [task, setTask] = useState(opened)
-  useEffect(
-    () => watchTask(store, opened.id, (latest) => (latest ? setTask(latest) : onClose()), console.error),
-    [store, opened.id, onClose],
-  )
+  const isFollowing = useRef(false)
+  useEffect(() => {
+    if (!task.id) return // not added yet
+    const follow = (latest: Task | null) => {
+      isFollowing.current = true
+      if (latest) setTask(latest)
+      else onClose()
+    }
+    return watchTask(store, task.id, follow, console.error)
+  }, [store, task.id, onClose])
 
   useEffect(() => {
     if (dialog.current!.open) return
     dialog.current!.showModal()
-    dialog.current!.focus()
+    const name = dialog.current!.querySelector('textarea')!
+    ;(isNew ? name : dialog.current!).focus()
   }, [])
+
+  // The first half of a double click on a day or a task opens this screen, and the second
+  // half lands on it. That shouldn't close it again, press a button or move the cursor.
+  const wasPressed = useRef(false)
+  function ignoreSecondHalf(event: MouseEvent) {
+    if (event.type === 'mousedown' && event.detail === 1) wasPressed.current = true
+    if (event.detail < 2 || wasPressed.current) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
 
   // Browsers report a closed dialog slightly late. Waiting for that would ignore
   // you if you opened the same task again straight away.
   function close() {
+    leaveText()
+    keepUnnamed()
     dialog.current!.close()
-    onClose()
+    const isNearby = task.date === opened.date && task.calendar === opened.calendar
+    onClose(isNew && isNearby && !isDeleted.current ? id.current : undefined)
   }
 
+  // Leaving the text saves it. That doesn't always happen by itself: tapping a button
+  // on an iPhone keeps the cursor where it is.
+  function leaveText() {
+    const active = document.activeElement
+    if (active !== dialog.current && dialog.current!.contains(active)) (active as HTMLElement).blur()
+  }
+
+  // Several parts can save in the same instant, before the screen is drawn again,
+  // so these are refs. That way a new task is only ever added once.
+  const id = useRef(opened.id)
+  const filledIn = useRef<Partial<TaskFields>>({ calendar: opened.calendar, date: opened.date })
   const isDeleted = useRef(false)
+
+  /** Saves any part of the task. A new one is added as soon as it has a name. */
   function save(changes: Partial<TaskFields>) {
-    if (!isDeleted.current) change(task.id, changes)
+    if (isDeleted.current) return
+    if (id.current) {
+      change(id.current, changes)
+    } else {
+      filledIn.current = { ...filledIn.current, ...changes }
+      const { title } = filledIn.current
+      if (title) id.current = add({ ...filledIn.current, title })
+    }
+    // Until it's followed, nothing else would show the change here.
+    if (!isFollowing.current) setTask((task) => ({ ...task, ...changes, id: id.current }))
   }
 
-  const [title, setTitle] = useAutosave(task.title, (title) => {
+  const name = isNew && task.title === UNTITLED ? '' : task.title
+  const [title, setTitle] = useAutosave(name, (title) => {
     if (title.trim()) save({ title: title.trim() })
   })
   const [notes, setNotes] = useAutosave(task.notes, (notes) => save({ notes }))
   const [subtasks, setSubtasks] = useAutosave(task.subtasks, (subtasks) => save({ subtasks }))
+
+  /** Without a name, a new task is kept once you close it or switch to another app. */
+  function keepUnnamed() {
+    const { notes, subtasks } = filledIn.current
+    if (!id.current && (notes?.trim() || subtasks?.length)) save({ title: UNTITLED })
+  }
+
+  // This comes after the autosaves above, so it knows about everything you wrote.
+  useEffect(() => {
+    const keepIfHidden = () => {
+      if (document.hidden) keepUnnamed()
+    }
+    document.addEventListener('visibilitychange', keepIfHidden)
+    return () => {
+      document.removeEventListener('visibilitychange', keepIfHidden)
+      keepUnnamed()
+    }
+  }, [])
 
   function moveTo(date: Day | null) {
     save({ date, order: Date.now() })
   }
 
   function deleteTask() {
+    leaveText()
     isDeleted.current = true
+    close()
+    if (!id.current) return // never added
     // Includes anything typed in the last moment, so Undo brings all of it back.
-    remove({ ...task, title: title.trim() || task.title, notes, subtasks })
+    remove({ ...task, id: id.current, title: title.trim() || task.title, notes, subtasks })
   }
 
   return (
@@ -72,13 +141,15 @@ export function TaskDetail({ store, calendars, opened, onClose }: Props) {
       ref={dialog}
       className="detail"
       tabIndex={-1}
-      aria-label={task.title}
+      aria-label={task.title || 'New task'}
       data-done={task.done || undefined}
-      onClose={onClose}
+      onClose={() => onClose()}
       onCancel={(event) => {
         event.preventDefault() // Esc, or the back gesture on Android
         close()
       }}
+      onMouseDownCapture={ignoreSecondHalf}
+      onClickCapture={ignoreSecondHalf}
       onMouseDown={(event) => {
         // The dialog itself is only hit when you click the dimmed area around it.
         if (event.target === event.currentTarget) close()
@@ -108,16 +179,20 @@ export function TaskDetail({ store, calendars, opened, onClose }: Props) {
         <AutoTextarea
           className="detail-title"
           aria-label="Task name"
+          placeholder={isNew ? 'New task' : undefined}
+          enterKeyHint={isNew ? 'next' : undefined}
           value={title}
           maxLength={MAX_TITLE}
           onChange={(event) => setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
-            event.currentTarget.blur()
+            const addSubtask = isNew && dialog.current!.querySelector<HTMLElement>('.subtask-add input')
+            if (addSubtask) addSubtask.focus()
+            else event.currentTarget.blur()
           }}
           onBlur={() => {
-            if (!title.trim()) setTitle(task.title)
+            if (!title.trim()) setTitle(name)
           }}
         />
 

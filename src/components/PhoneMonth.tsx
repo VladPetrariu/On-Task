@@ -1,8 +1,9 @@
+import { Plus } from 'lucide-react'
 import type { Ref } from 'react'
+import { useActions } from '../lib/actions.ts'
 import { formatDay, monthOf, type Day, type Month } from '../lib/dates.ts'
 import { useDropZone } from '../lib/drag.tsx'
 import type { Task } from '../storage/tasks.ts'
-import { Composer } from './Composer.tsx'
 import { MonthScroller, type Scroller } from './MonthScroller.tsx'
 import { TaskList } from './TaskList.tsx'
 
@@ -18,6 +19,7 @@ interface Props {
 
 /** The calendar for small screens: a compact month, with the chosen day's tasks below. */
 export function PhoneMonth({ selected, onSelect, byDay, ...scroller }: Props) {
+  const { start } = useActions()
   const { month, today } = scroller
   const tasks = byDay.get(selected) ?? []
   return (
@@ -37,7 +39,10 @@ export function PhoneMonth({ selected, onSelect, byDay, ...scroller }: Props) {
       <section className="phone-tasks" aria-labelledby="phone-day-name">
         <h2 id="phone-day-name">{formatDay(selected)}</h2>
         <TaskList tasks={tasks} />
-        <Composer date={selected} placeholder="Add a task" tasksAbove={tasks.length} />
+        <button type="button" className="phone-add" onClick={() => start(selected)}>
+          <Plus size={19} />
+          Add a task
+        </button>
       </section>
     </div>
   )
