@@ -5,6 +5,8 @@ import { doc, serverTimestamp, setDoc, setLogLevel, type Firestore } from 'fireb
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
+import { isDeepStrictEqual } from 'node:util'
 import {
   addCalendar,
   deleteCalendar,
@@ -60,6 +62,12 @@ async function add(store: Store, task: NewTask): Promise<string> {
   return id
 }
 
+/** For lists that are being watched, which can hear about a change a moment after it's saved. */
+async function eventually(read: () => unknown, expected: unknown) {
+  for (let i = 0; i < 200 && !isDeepStrictEqual(read(), expected); i++) await setTimeout(10)
+  assert.deepEqual(read(), expected)
+}
+
 before(() => assert.ok(emulator))
 after(() => emulator.cleanup())
 
@@ -108,13 +116,13 @@ test('watching a month reports adding, moving away and deleting', async () => {
 
   const dentist = await add(me, { title: 'Dentist', date: '2026-12-10' })
   const laundry = await add(me, { title: 'Laundry', date: '2026-12-11' })
-  assert.deepEqual(titles(), ['Dentist', 'Laundry'])
+  await eventually(titles, ['Dentist', 'Laundry'])
 
   await updateTask(me, dentist, { date: '2027-01-10' })
-  assert.deepEqual(titles(), ['Laundry'])
+  await eventually(titles, ['Laundry'])
 
   await deleteTask(me, laundry)
-  assert.deepEqual(titles(), [])
+  await eventually(titles, [])
   stop()
 })
 
@@ -177,7 +185,7 @@ test('the main calendar is always there and comes first, even once it’s rename
   await renameCalendar(me, main!, 'Home')
   await renameCalendar(me, school!, 'Uni')
   assert.deepEqual((await fetchCalendars(me)).map(({ name }) => name), ['Home', 'Uni', 'Film'])
-  assert.deepEqual(shown, ['Home', 'Uni', 'Film'])
+  await eventually(() => shown, ['Home', 'Uni', 'Film'])
   stop()
 })
 
@@ -190,7 +198,7 @@ test('a new calendar keeps its place in the list once it reaches the server', as
   const stop = watchCalendars(me, remember, assert.ifError)
   await addCalendar(me, 'School').saved
   await fetchCalendars(me)
-  assert.equal(times.size, 1)
+  await eventually(() => times.size, 1)
   stop()
 })
 
@@ -227,7 +235,7 @@ test('notes can be written, changed, deleted and brought back', async () => {
   await addNote(me, id, { title: 'Films to see' })
   await addNote(me, newNoteId(me), { text: 'No title' })
   await updateNote(me, id, { text: 'Amélie 🎬' })
-  assert.deepEqual(shown.map(({ title, text }) => [title, text]), [['Films to see', 'Amélie 🎬'], ['', 'No title']])
+  await eventually(() => shown.map(({ title, text }) => [title, text]), [['Films to see', 'Amélie 🎬'], ['', 'No title']])
 
   const original = (await fetchNote(me, id))!
   await deleteNote(me, id)
