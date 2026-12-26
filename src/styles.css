@@ -11,7 +11,9 @@
   --raised: #232323; /* dialogs, menus, messages */
   --card: #2c2c2c;
   --card-hover: #363636;
-  --card-done: #111111;
+  --done: #4ecb7b; /* green always means done, so it's never a task colour */
+  --card-done: #10291a;
+  --text-done: #87a892;
   --line: #303030;
   --line-strong: #4a4a4a;
 
@@ -443,16 +445,16 @@ button:disabled {
   height: 16px;
 }
 
-/* Done tasks go dark but stay readable. */
+/* Done tasks go dark green, whatever colour they had, but stay readable. */
 .card[data-done] {
   background: var(--card-done);
-  border-color: #242424;
-  color: var(--text-faint);
+  border-color: color-mix(in srgb, var(--done) 25%, var(--card-done));
+  color: var(--text-done);
 }
 
 @media (hover: hover) {
   .card[data-done]:hover {
-    background: #171717;
+    background: color-mix(in srgb, var(--done) 9%, var(--card-done));
   }
 }
 
@@ -506,13 +508,13 @@ button:disabled {
 }
 
 .check:checked {
-  border-color: color-mix(in srgb, var(--tint, var(--text-faint)) 45%, var(--card-done));
+  border-color: color-mix(in srgb, var(--done) 60%, var(--card-done));
   background: transparent;
 }
 
 .check:checked::after {
   opacity: 1;
-  background: color-mix(in srgb, var(--tint, var(--text-faint)) 75%, var(--card-done));
+  background: var(--done);
 }
 
 /* ---------- Dragging ---------- */
@@ -824,14 +826,14 @@ button:disabled {
 }
 
 .done-button[aria-pressed='true'] {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--done) 45%, var(--card-done));
   background: var(--card-done);
-  color: var(--text-soft);
+  color: var(--done);
 }
 
 .done-button[aria-pressed='true'] .done-mark {
-  border-color: var(--text-soft);
-  background: var(--text-soft);
+  border-color: var(--done);
+  background: var(--done);
   color: var(--card-done);
 }
 
@@ -1164,7 +1166,7 @@ button:disabled {
 }
 
 .mark[data-done] {
-  background: color-mix(in srgb, var(--tint, var(--text-soft)) 35%, var(--page));
+  background: color-mix(in srgb, var(--done) 55%, var(--page));
 }
 
 .phone-tasks {
