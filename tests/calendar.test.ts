@@ -3,22 +3,26 @@
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { after, test } from 'node:test'
 import { parseEnv, promisify } from 'node:util'
-import { addDays, getToday } from '../src/lib/dates.ts'
 import { COLORS } from '../src/storage/tasks.ts'
 import { connectLink, readConnectLink } from '../src/storage/connectLink.ts'
 
 const folder = mkdtempSync(join(tmpdir(), 'on-task-'))
 after(() => rmSync(folder, { recursive: true }))
 
+// The tool asks the computer what day it is, and this answers instead.
+const [today, tomorrow] = ['2026-12-31', '2027-01-01']
+writeFileSync(join(folder, 'date'), `#!/bin/sh\necho ${today}\n`, { mode: 0o755 })
+
 const env = {
   ...process.env,
   ...parseEnv(readFileSync('.env.emulator', 'utf8')),
   ON_TASK_FOLDER: join(folder, 'settings'),
+  PATH: folder + delimiter + process.env.PATH,
 }
 
 /** Runs one command and gives back what it printed. */
@@ -56,8 +60,6 @@ async function clickConnect(tool: string) {
 const email = `person-${process.pid}@example.com`
 
 const idIn = (printed: string) => /^ {2}(?:Id: )?(\w{20})\b/m.exec(printed)![1]!
-const today = getToday()
-const tomorrow = addDays(today, 1)
 
 test('a connect link can only point at this computer', () => {
   const link = connectLink('https://app.example', 50123, 'a-1b2c')
@@ -144,6 +146,7 @@ test('list understands days, ranges, months and the Anytime list', async () => {
   assert.deepEqual(soon, ['Right now', 'Someday'])
   assert.deepEqual(all, ['Right now', 'New Year', 'Last day', 'Next month', 'Someday'])
   assert.equal(empty, 'No tasks.')
+  assert.match(await calendar('list', 'today'), /^Thursday, December 31, 2026 \(today\)\n.*Right now/)
 })
 
 test('mistakes are explained, and nothing is changed', async () => {

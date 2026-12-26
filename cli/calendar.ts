@@ -1,7 +1,7 @@
 // On Task from the command line. It's mainly here so Claude can look at your
 // calendar, or change it, when you ask. Run it on its own to see what it can do.
 
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
@@ -125,6 +125,11 @@ const one = { type: 'string' } as const
 const many = { type: 'string', multiple: true } as const
 const yes = { type: 'boolean' } as const
 const details = { calendar: one, day: one, colour: one, notes: one, subtask: many }
+
+// By the computer's own clock. Node brings its own time zone rules, and older ones can be an hour off,
+// which around midnight is a whole day.
+const clock = spawnSync('date', ['+%F'], { encoding: 'utf8' }).stdout?.trim()
+const today: Day = clock && isRealDay(clock) ? clock : getToday() // Windows has no such command
 
 const COMMANDS = new Map<string, Command>([
   ['list', { options: { json: yes, calendar: one }, run: list }],
@@ -303,17 +308,17 @@ async function exportAll(store: Store, [file = '']: string[]) {
 
 function readWhen(text: string): Which {
   if (text === 'anytime' || text === 'all') return text
-  if (text === 'week') return { from: getToday(), to: addDays(getToday(), 6) }
+  if (text === 'week') return { from: today, to: addDays(today, 6) }
   if (isRealDay(`${text}-01`)) return { from: `${text}-01`, to: addDays(`${addMonths(text, 1)}-01`, -1) }
   const [from, to] = text.split('..').map(readDay)
   return { from: from!, to: to ?? from! }
 }
 
 function readDay(text: string): Day {
-  if (text === 'today') return getToday()
-  if (text === 'tomorrow') return addDays(getToday(), 1)
+  if (text === 'today') return today
+  if (text === 'tomorrow') return addDays(today, 1)
   if (isRealDay(text)) return text
-  throw new Error(`“${text}” isn’t a day. Use today, tomorrow or a date like ${getToday()}.`)
+  throw new Error(`“${text}” isn’t a day. Use today, tomorrow or a date like ${today}.`)
 }
 
 function readColour(text: string): Color | null {
@@ -452,7 +457,7 @@ function nameOf({ title, text }: Note): string {
 
 function describeDay(day: Day | null): string {
   if (!day) return 'Anytime'
-  return `${formatDay(day)}, ${day.slice(0, 4)}${day === getToday() ? ' (today)' : ''}`
+  return `${formatDay(day)}, ${day.slice(0, 4)}${day === today ? ' (today)' : ''}`
 }
 
 function count(number: number, thing: string): string {
