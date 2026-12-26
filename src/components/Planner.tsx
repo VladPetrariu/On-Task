@@ -4,6 +4,7 @@ import { ActionsContext, type Actions } from '../lib/actions.ts'
 import { addMonths, getToday, monthName, monthOf, type Day } from '../lib/dates.ts'
 import { DragArea } from '../lib/drag.tsx'
 import { useMediaQuery, useOnline, useToday } from '../lib/hooks.ts'
+import { useKept } from '../lib/updates.ts'
 import { useTasks } from '../lib/useTasks.ts'
 import { db, type User } from '../storage/firebase.ts'
 import { addTask, deleteTask, restoreTask, updateTask, type Store, type Task } from '../storage/tasks.ts'
@@ -25,9 +26,9 @@ export function Planner({ user }: { user: User }) {
   const isPhone = useMediaQuery('(max-width: 759px)')
 
   const calendar = useRef<Scroller>(null)
-  const [month, setMonth] = useState(() => monthOf(getToday()))
-  const [selectedDay, setSelectedDay] = useState(getToday) // phone only
-  const [tab, setTab] = useState<'calendar' | 'anytime'>('calendar') // phone only
+  const [month, setMonth] = useKept('month', () => monthOf(getToday()))
+  const [selectedDay, setSelectedDay] = useKept('day', getToday) // phone only
+  const [tab, setTab] = useKept<'calendar' | 'anytime'>('tab', () => 'calendar') // phone only
   const [sideListOpen, setSideListOpen] = useState(startsWithSideList)
   const [openTask, setOpenTask] = useState<Task | null>(null)
   const closeTask = useCallback(() => setOpenTask(null), [])

@@ -22,3 +22,4 @@ A personal calendar for tasks. It's a React app that uses Firebase for signing i
 - All storage code stays in `src/storage/`, which the app and the tool share.
 - What a task contains is described in both `src/storage/tasks.ts` and `firestore.rules`. Change them together.
 - Days are plain text like `2026-12-24`, so they never shift between time zones.
+- The app reloads itself when a new version is out, unless you're in the middle of something. If you add something a reload would interrupt, add it to the list in `src/lib/updates.ts`.

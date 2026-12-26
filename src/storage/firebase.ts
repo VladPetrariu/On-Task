@@ -86,6 +86,11 @@ export async function signIn(): Promise<void> {
 
 const WENT_TO_GOOGLE = 'on-task:went-to-google'
 
+/** Whether you're at Google's page, or back from it and still being signed in. */
+export function isAwayAtGoogle(): boolean {
+  return sessionStorage.getItem(WENT_TO_GOOGLE) !== null
+}
+
 async function goToGoogle(google: GoogleAuthProvider): Promise<void> {
   sessionStorage.setItem(WENT_TO_GOOGLE, 'yes')
   await signInWithRedirect(auth, google)
