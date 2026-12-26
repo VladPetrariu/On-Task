@@ -84,6 +84,13 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* It's for finding your way with a keyboard, but browsers also show it after you typed something,
+   and Safari on iPhones even after a tap. */
+[data-pointing] :is(button, [role='button']):focus-visible,
+[data-pointing] .card-open:focus-visible::after {
+  outline: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

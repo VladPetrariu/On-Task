@@ -12,6 +12,11 @@ if (location.hostname.endsWith('.web.app')) {
 
 reloadForUpdates()
 
+// Tells the styles whether you're finding your way with a mouse or finger, or with the Tab key.
+const setPointing = (isPointing: boolean) => document.documentElement.toggleAttribute('data-pointing', isPointing)
+addEventListener('pointerdown', () => setPointing(true), { capture: true })
+addEventListener('keydown', ({ key }) => key === 'Tab' && setPointing(false), { capture: true })
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
