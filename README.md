@@ -50,12 +50,7 @@ It runs on Firebase's free plan.
    ```
 
 2. In the [Firebase console](https://console.firebase.google.com), go to **Security > Authentication > Sign-in method**, turn on **Google** and save.
-3. Create the database. Choose a location near you from `firebase firestore:locations`, because it can't be changed later:
-
-   ```bash
-   firebase firestore:databases:create "(default)" --location us-west1
-   ```
-
+3. Choose where your tasks are stored. [firebase.json](firebase.json) says `us-west1`, which is Oregon. If another [location](https://firebase.google.com/docs/firestore/locations) is closer to you, change it now, because it can't be changed later.
 4. Register the app and show its settings. Copy `.env.example` to `.env.local` and fill them in:
 
    ```bash
@@ -63,13 +58,16 @@ It runs on Firebase's free plan.
    firebase apps:sdkconfig WEB
    ```
 
-5. Put it online:
+5. Put it online. This also creates the database, and the second command should list it:
 
    ```bash
    npm run deploy
+   firebase firestore:databases:list
    ```
 
-6. Open `https://your-project.firebaseapp.com` on each device and sign in. To make it feel like a normal app, use **Add to Home Screen** on a phone or **Add to Dock** on a Mac.
+   A new project takes a few minutes to get going. If the first command is refused or the second finds no database, wait a little and run both again.
+
+6. Open `https://your-project.firebaseapp.com` on each device. To make it feel like a normal app, use **Add to Home Screen** on a phone or **Add to Dock** in Safari on a Mac, then open it from there. Sign in last, because the app you've added keeps its own sign-in.
 
 Everyone who signs in gets their own private calendar. If it's only for you, turn off account creation in the console's Authentication settings once you've signed in.
 
