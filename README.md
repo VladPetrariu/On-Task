@@ -4,7 +4,7 @@ A personal calendar for my tasks. It opens on my MacBook, my computer and my pho
 
 I currently use Notion as my calendar and it works fine. I just wanted to create a personalized one for my own needs, where I can add the features I want.
 
-![A month in On Task, with coloured tasks on the days and an Anytime list on the right](docs/desktop.png)
+![A month in On Task, with calendars and notes on the left, coloured tasks on the days and an Anytime list on the right](docs/desktop.png)
 
 <p>
   <img src="docs/task.png" width="600" alt="A task opened up, showing its colour, day, subtasks and notes">
@@ -16,13 +16,14 @@ I currently use Notion as my calendar and it works fine. I just wanted to create
 ## What it does
 
 - **Calendar:** scroll through the months, add tasks to any day, and drag them around when plans change.
-- **Colours:** red, orange, yellow or none, to show what type of task it is.
-- **Task done:** darkens a task so I can see what's left at a glance.
-- **Details:** clicking a task opens it, with room for subtasks and notes.
+- **Colours:** red, orange, yellow, blue, purple, pink or none, to show what type of task it is.
+- **Task done:** turns a task dark green so I can see what's left at a glance.
+- **Details:** a task opens up with room for subtasks and notes. The plus on a day opens a new one the same way.
 - **Anytime:** a list on the side for things I want to do that have no deadline. I can drag one onto a day once I know when.
+- **Sidebar:** folds away, and holds my calendars and general notes. Each calendar has its own tasks and Anytime list.
 - **Every device:** I sign in with Google and changes show up everywhere. It also works offline and catches up later.
-- **Downloads:** the account menu saves all my tasks as a spreadsheet or a backup file.
-- **Claude:** I can ask Claude Code to look at my calendar or change it for me.
+- **Downloads:** the account menu saves all my tasks as a spreadsheet, or everything as a backup file.
+- **Claude:** I can ask Claude Code to look at my calendars and notes, or change them for me.
 
 ## Try it
 
@@ -83,4 +84,4 @@ After that, open Claude Code in this folder and ask things like "what's on tomor
 
 ## How it's built
 
-React, TypeScript and Vite, with Firebase for signing in and syncing. Everything that reads or saves tasks is in [src/storage](src/storage), so moving to another service would mean changing one folder.
+React, TypeScript and Vite, with Firebase for signing in and syncing. Everything that reads or saves tasks, calendars and notes is in [src/storage](src/storage), so moving to another service would mean changing one folder.
